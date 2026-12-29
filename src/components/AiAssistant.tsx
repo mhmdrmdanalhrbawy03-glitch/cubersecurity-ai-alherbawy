@@ -4,16 +4,31 @@ import {
   Check,
   Code2,
   Copy,
+  Download,
   Globe,
+  Layers,
   Loader2,
+  MessageCircleHeart,
   MessageSquarePlus,
+  Paperclip,
+  RefreshCw,
+  Search,
   Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
+  Square,
+  Target,
   Trash2,
+  X,
 } from "lucide-react";
 import type { User } from "firebase/auth";
-import type { AssistantMode, ChatMessage, SavedConversation } from "../types/app";
+import type {
+  AssistantMode,
+  ChatMessage,
+  SavedConversation,
+  ThinkingDepth,
+} from "../types/app";
 import {
   deleteUserConversation,
   loadUserConversations,
@@ -27,6 +42,7 @@ interface AiAssistantProps {
   initialMode?: AssistantMode;
   onPromptConsumed?: () => void;
   onRequestAuth?: () => void;
+  onOpenCodeInIde?: (code: string, lang: string) => void;
 }
 
 const MODES: Array<{
@@ -36,6 +52,30 @@ const MODES: Array<{
   icon: typeof Code2;
   starters: string[];
 }> = [
+  {
+    id: "hemaya",
+    label: "مساعد حماية",
+    subtitle: "دعم سري لمواجهة الابتزاز والتهديد",
+    icon: MessageCircleHeart,
+    starters: [
+      "شخص يهددني بنشر صوري الخاصة، أتصرف إزاي حالاً؟",
+      "ما هي أداة StopNCII وكيف أستخدمها دون رفع صوري؟",
+      "حسابي مخترق وشخص ينتحل شخصيتي، ما الخطوات بالترتيب؟",
+      "كيف أوثّق أدلة الابتزاز قبل التبليغ الرسمي؟",
+    ],
+  },
+  {
+    id: "formata",
+    label: "مساعد الفرمطة",
+    subtitle: "حقيقة اللينك اللي بيفرمت واسترداد البيانات",
+    icon: Smartphone,
+    starters: [
+      "هل هناك لينك يفرمت الهاتف بمجرد الضغط عليه؟",
+      "هاتفي اتسرق — كيف أنفذ فرمطة قانونية عن بُعد لحماية صوري؟",
+      "تم مسح هاتفي، ما الذي يمكن استعادته من السحابة؟",
+      "ما أفضل إعدادات تأمين قبل حدوث أي سرقة أو مسح؟",
+    ],
+  },
   {
     id: "tutor",
     label: "معلم برمجة",
@@ -54,7 +94,7 @@ const MODES: Array<{
     subtitle: "تصميم وإنشاء مواقع ويب متجاوبة",
     icon: Globe,
     starters: [
-      "ابنِ لي صفحة هبوط عربية بسيطة بـ HTML وCSS لعرض أعمالي.",
+      "ابنِ لي صفحة هبوط عربية كاملة بـ HTML وCSS لعرض أعمالي.",
       "كيف أربط واجهة React بخادم Node.js وقاعدة بيانات؟",
       "ما أفضل طريقة لتعلم Flexbox وCSS Grid بسرعة؟",
       "كيف أرفع موقعي على الإنترنت مع شهادة HTTPS مجانية؟",
@@ -70,6 +110,18 @@ const MODES: Array<{
       "لماذا يظهر لي خطأ CORS عند استدعاء الـ API من المتصفح؟",
       "كيف أتخلص من خطأ Cannot read properties of undefined؟",
       "حسّن أداء هذه الحلقة المتداخلة لتعمل أسرع.",
+    ],
+  },
+  {
+    id: "architect",
+    label: "مهندس أنظمة",
+    subtitle: "تصميم قواعد البيانات وAPIs والأداء",
+    icon: Layers,
+    starters: [
+      "صمّم لي مخطط قاعدة بيانات SQL لتطبيق متجر إلكتروني آمن.",
+      "ما الفرق بين REST API وGraphQL ومتى أستخدم كل منهما؟",
+      "كيف أصمّم نظام مصادقة آمن باستخدام Sessions أو JWT؟",
+      "ما أفضل ممارسات تنظيم مجلدات مشروع React وNode.js؟",
     ],
   },
   {
@@ -90,12 +142,30 @@ const MODES: Array<{
     subtitle: "دفاع وحماية الحسابات والمواقع",
     icon: ShieldCheck,
     starters: [
-      "ما أفضل خطة لحماية حسابات البريد والبنك والتواصل الاجتماعي؟",
+      "ما أفضل خطة لحماية حسابات واتساب والبريد والبنك؟",
       "اشرح الفرق بين التشفير المتماثل وغير المتماثل والـ Hash.",
       "كيف أحمي موقعي من ثغرات SQL Injection وXSS؟",
       "ماذا أفعل فوراً لو شككت أن حسابي تم اختراقه؟",
     ],
   },
+  {
+    id: "ctf-coach",
+    label: "مدرّب أمان دفاعي",
+    subtitle: "فهم OWASP وتحليل السجلات والتشفير",
+    icon: Target,
+    starters: [
+      "اشرح لي أهم 5 ثغرات في OWASP Top 10 وكيفية الدفاع ضدها.",
+      "كيف أحلّل سجل Nginx لاكتشاف محاولات brute-force؟",
+      "أعطني تدريباً عملياً آمناً لفهم صلاحيات Linux (chmod).",
+      "كيف أميّز بين IDOR وCSRF وكيف أمنع كليهما في Backend؟",
+    ],
+  },
+];
+
+const DEPTH_OPTIONS: Array<{ id: ThinkingDepth; label: string }> = [
+  { id: "low", label: "سريع" },
+  { id: "medium", label: "متوازن" },
+  { id: "high", label: "عميق" },
 ];
 
 const LOCAL_CONV_KEY = "madar_ai_conversations_v2";
@@ -105,7 +175,7 @@ function loadLocalConversations(): SavedConversation[] {
     const raw = localStorage.getItem(LOCAL_CONV_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 25) : [];
   } catch {
     return [];
   }
@@ -113,7 +183,7 @@ function loadLocalConversations(): SavedConversation[] {
 
 function saveLocalConversations(list: SavedConversation[]) {
   try {
-    localStorage.setItem(LOCAL_CONV_KEY, JSON.stringify(list.slice(0, 20)));
+    localStorage.setItem(LOCAL_CONV_KEY, JSON.stringify(list.slice(0, 25)));
   } catch {
     // ignore
   }
@@ -124,7 +194,7 @@ function makeWelcome(mode: AssistantMode): ChatMessage {
   return {
     id: "welcome",
     role: "assistant",
-    text: `مرحباً بك في وضع **${meta.label}** داخل منصة مدار. ${meta.subtitle}. اكتب سؤالك أو ألصق الكود الذي تعمل عليه أو اختر أحد الاقتراحات بالأسفل.`,
+    text: `مرحباً بك في وضع **${meta.label}** داخل استوديو مدار المطوّر. ${meta.subtitle}. الإجابات تُبثّ مباشرة فور توليدها، ويمكنك إرفاق كود أو فتح أي كود ناتج مباشرة داخل **محرر الأكواد (مدار Studio)**.`,
     timestamp: new Date().toISOString(),
   };
 }
@@ -135,19 +205,34 @@ export function AiAssistant({
   initialMode,
   onPromptConsumed,
   onRequestAuth,
+  onOpenCodeInIde,
 }: AiAssistantProps) {
   const [mode, setMode] = useState<AssistantMode>(initialMode || "tutor");
+  const [depth, setDepth] = useState<ThinkingDepth>("medium");
   const [conversations, setConversations] = useState<SavedConversation[]>(() => loadLocalConversations());
+  const [convSearch, setConvSearch] = useState("");
   const [activeConvId, setActiveConvId] = useState<string>(() => `conv_${Date.now()}`);
   const [isConvSaved, setIsConvSaved] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([makeWelcome(initialMode || "tutor")]);
   const [input, setInput] = useState("");
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [attachedCode, setAttachedCode] = useState("");
+  const [attachedLang, setAttachedLang] = useState("javascript");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const activeModeMeta = useMemo(() => MODES.find((m) => m.id === mode) || MODES[0], [mode]);
+
+  const filteredConversations = useMemo(() => {
+    const q = convSearch.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter(
+      (c) => c.title.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q),
+    );
+  }, [conversations, convSearch]);
 
   // Load cloud conversations when signed in
   useEffect(() => {
@@ -161,7 +246,7 @@ export function AiAssistant({
         if (active) setConversations(cloudList);
       })
       .catch(() => {
-        // Keep local fallback if rules/network temporarily fail
+        // Keep local fallback gracefully
       });
     return () => {
       active = false;
@@ -173,20 +258,24 @@ export function AiAssistant({
   }, [messages, loading]);
 
   const startNewChat = (nextMode?: AssistantMode) => {
+    abortRef.current?.abort();
     const targetMode = nextMode || mode;
     setMode(targetMode);
     setActiveConvId(`conv_${Date.now()}`);
     setIsConvSaved(false);
     setMessages([makeWelcome(targetMode)]);
     setError(null);
+    setLoading(false);
   };
 
   const openConversation = (conv: SavedConversation) => {
+    abortRef.current?.abort();
     setActiveConvId(conv.id);
     setIsConvSaved(true);
     setMode(conv.mode);
     setMessages(conv.messages.length > 0 ? conv.messages : [makeWelcome(conv.mode)]);
     setError(null);
+    setLoading(false);
   };
 
   const removeConversation = async (id: string) => {
@@ -206,98 +295,189 @@ export function AiAssistant({
     }
   };
 
-  const sendMessage = async (rawText: string, modeOverride?: AssistantMode) => {
-    const trimmed = rawText.trim();
+  const exportMarkdown = () => {
+    const real = messages.filter((m) => m.id !== "welcome");
+    if (!real.length) return;
+    const content = real
+      .map((m) => `### ${m.role === "user" ? "أنت" : activeModeMeta.label}\n\n${m.text}\n`)
+      .join("\n---\n\n");
+    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `madar-chat-${activeModeMeta.id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const persistThread = async (updatedMessages: ChatMessage[], currentMode: AssistantMode) => {
+    const realMessages = updatedMessages.filter((m) => m.id !== "welcome");
+    if (!realMessages.length) return;
+    const title = (realMessages[0]?.text || "محادثة جديدة").slice(0, 60);
+    const lastAi = [...realMessages].reverse().find((m) => m.role === "assistant");
+    const preview = (lastAi?.text || "").replace(/\s+/g, " ").slice(0, 140);
+    const savedEntry: SavedConversation = {
+      id: activeConvId,
+      title,
+      mode: currentMode,
+      preview,
+      messages: realMessages.slice(-24),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setConversations((prev) => {
+      const filtered = prev.filter((c) => c.id !== activeConvId);
+      const nextList = [savedEntry, ...filtered].slice(0, 25);
+      if (!user?.emailVerified) {
+        saveLocalConversations(nextList);
+      }
+      return nextList;
+    });
+
+    if (user?.emailVerified) {
+      try {
+        await saveUserConversation(user, {
+          id: activeConvId,
+          title,
+          mode: currentMode,
+          messages: realMessages,
+          isNew: !isConvSaved,
+        });
+        setIsConvSaved(true);
+      } catch {
+        // non-fatal
+      }
+    }
+  };
+
+  const sendMessage = async (
+    rawText: string,
+    modeOverride?: AssistantMode,
+    historyOverride?: ChatMessage[],
+  ) => {
+    const baseText = rawText.trim();
+    const trimmed =
+      baseText && attachedCode.trim()
+        ? `${baseText}\n\n\`\`\`${attachedLang}\n${attachedCode.trim()}\n\`\`\``
+        : baseText;
     if (!trimmed || loading) return;
+
     const currentMode = modeOverride || mode;
     if (modeOverride && modeOverride !== mode) setMode(modeOverride);
 
+    const baseHistory = historyOverride ?? messages;
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
       text: trimmed,
       timestamp: new Date().toISOString(),
     };
+    const aiMsgId = `a_${Date.now()}`;
+    const placeholderAi: ChatMessage = {
+      id: aiMsgId,
+      role: "assistant",
+      text: "",
+      timestamp: new Date().toISOString(),
+    };
 
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+    const nextHistory = [...baseHistory, userMsg];
+    setMessages([...nextHistory, placeholderAi]);
     setInput("");
+    setAttachedCode("");
+    setAttachOpen(false);
     setError(null);
     setLoading(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const apiMessages = nextHistory
         .filter((m) => m.id !== "welcome")
-        .slice(-12)
+        .slice(-14)
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch("/api/ai/analyze", {
+      const res = await fetch("/api/ai/chat-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: "chat",
           assistantMode: currentMode,
+          thinkingLevel: depth,
           messages: apiMessages,
         }),
+        signal: controller.signal,
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "تعذر الحصول على إجابة حالياً.");
+      if (!res.ok || !res.body) {
+        const errJson = await res.json().catch(() => ({}));
+        setError(errJson.error || "تعذر الحصول على إجابة حالياً.");
+        setMessages(nextHistory);
         return;
       }
 
-      const aiMsg: ChatMessage = {
-        id: `a_${Date.now()}`,
-        role: "assistant",
-        text: data.reply,
-        timestamp: new Date().toISOString(),
-      };
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accumulated = "";
 
-      const updatedMessages = [...nextHistory, aiMsg];
-      setMessages(updatedMessages);
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
 
-      // Persist thread title & preview
-      const realMessages = updatedMessages.filter((m) => m.id !== "welcome");
-      const title = (realMessages[0]?.text || trimmed).slice(0, 60);
-      const preview = aiMsg.text.replace(/\s+/g, " ").slice(0, 140);
-      const savedEntry: SavedConversation = {
-        id: activeConvId,
-        title,
-        mode: currentMode,
-        preview,
-        messages: realMessages.slice(-24),
-        updatedAt: new Date().toISOString(),
-      };
-
-      setConversations((prev) => {
-        const filtered = prev.filter((c) => c.id !== activeConvId);
-        const nextList = [savedEntry, ...filtered].slice(0, 25);
-        if (!user?.emailVerified) {
-          saveLocalConversations(nextList);
-        }
-        return nextList;
-      });
-
-      if (user?.emailVerified) {
-        try {
-          await saveUserConversation(user, {
-            id: activeConvId,
-            title,
-            mode: currentMode,
-            messages: realMessages,
-            isNew: !isConvSaved,
-          });
-          setIsConvSaved(true);
-        } catch {
-          // Non-fatal: still shown in UI
+        for (const chunk of events) {
+          const line = chunk.trim();
+          if (!line.startsWith("data:")) continue;
+          try {
+            const payload = JSON.parse(line.slice(5).trim()) as {
+              type: string;
+              text?: string;
+              error?: string;
+            };
+            if (payload.type === "delta" && payload.text) {
+              accumulated += payload.text;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)),
+              );
+            } else if (payload.type === "error" && payload.error) {
+              setError(payload.error);
+            }
+          } catch {
+            // skip malformed chunk
+          }
         }
       }
-    } catch {
-      setError("تعذر الاتصال بخدمة المساعد الذكي. تحقق من الاتصال وحاول مجدداً.");
+
+      if (accumulated.trim()) {
+        const finalList = [
+          ...nextHistory,
+          { id: aiMsgId, role: "assistant" as const, text: accumulated, timestamp: new Date().toISOString() },
+        ];
+        setMessages(finalList);
+        await persistThread(finalList, currentMode);
+      } else {
+        setMessages(nextHistory);
+      }
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        setError("تعذر الاتصال بخدمة المساعد الذكي. تحقق من الاتصال وحاول مجدداً.");
+        setMessages(nextHistory);
+      }
     } finally {
       setLoading(false);
+      abortRef.current = null;
     }
+  };
+
+  const regenerateLast = () => {
+    if (loading) return;
+    const lastUserIdx = [...messages].map((m) => m.role).lastIndexOf("user");
+    if (lastUserIdx === -1) return;
+    const lastUserMsg = messages[lastUserIdx];
+    const prior = messages.slice(0, lastUserIdx);
+    void sendMessage(lastUserMsg.text, mode, prior);
   };
 
   useEffect(() => {
@@ -322,25 +502,45 @@ export function AiAssistant({
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header & Mode Switcher */}
       <div className="border-b border-slate-200 dark:border-slate-800 pb-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              استوديو المساعد الذكي · 5 أوضاع متخصصة · حفظ تلقائي للمحادثات
+              استوديو المساعد الذكي · 9 خبراء متخصصين · بث مباشر فوري
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              المساعد الذكي الشامل
+              المساعد الذكي المطوّر
             </h1>
           </div>
 
-          {!user && onRequestAuth && (
-            <button
-              type="button"
-              onClick={onRequestAuth}
-              className="text-xs font-semibold text-blue-700 dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              سجّل دخولك لمزامنة محادثاتك على السحابة ←
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Thinking Depth Selector */}
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs">
+              {DEPTH_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDepth(opt.id)}
+                  className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                    depth === opt.id
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {!user && onRequestAuth && (
+              <button
+                type="button"
+                onClick={onRequestAuth}
+                className="text-xs font-semibold text-blue-700 dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                سجّل دخولك لمزامنة محادثاتك ←
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -372,27 +572,48 @@ export function AiAssistant({
       </div>
 
       {/* Main Split: History Sidebar + Chat Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)] gap-6 items-start">
         {/* Saved Conversations */}
         <aside className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-          <button
-            type="button"
-            onClick={() => startNewChat()}
-            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors cursor-pointer"
-          >
-            <MessageSquarePlus className="w-4 h-4" />
-            <span>محادثة جديدة</span>
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => startNewChat()}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors cursor-pointer"
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+              <span>محادثة جديدة</span>
+            </button>
+            <button
+              type="button"
+              title="تصدير Markdown"
+              onClick={exportMarkdown}
+              className="px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
 
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
+            <input
+              type="text"
+              value={convSearch}
+              onChange={(e) => setConvSearch(e.target.value)}
+              placeholder="ابحث في المحادثات..."
+              className="w-full pr-8 pl-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs outline-none focus:border-blue-600"
+            />
+          </div>
+
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             {user?.emailVerified ? "المحادثات المحفوظة سحابياً" : "المحادثات المحفوظة محلياً"}
           </p>
 
           <div className="space-y-1.5 max-h-[420px] overflow-y-auto">
-            {conversations.length === 0 ? (
-              <p className="text-xs text-slate-400 py-6 text-center">لا توجد محادثات محفوظة بعد.</p>
+            {filteredConversations.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">لا توجد محادثات مطابقة.</p>
             ) : (
-              conversations.map((conv) => (
+              filteredConversations.map((conv) => (
                 <div
                   key={conv.id}
                   className={`group flex items-start justify-between gap-2 p-2.5 rounded-lg border transition-colors ${
@@ -428,56 +649,71 @@ export function AiAssistant({
         </aside>
 
         {/* Chat Window */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col min-h-[560px] max-h-[75vh]">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col min-h-[580px] max-h-[78vh]">
           <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex ${msg.role === "user" ? "justify-start" : "justify-end"}`}
-              >
+            {messages.map((msg, idx) => {
+              const isLastAi = msg.role === "assistant" && msg.id !== "welcome" && idx === messages.length - 1;
+              return (
                 <div
-                  className={`max-w-[94%] sm:max-w-[84%] rounded-2xl px-4 py-3.5 ${
-                    msg.role === "user"
-                      ? "bg-blue-700 text-white dark:bg-sky-600"
-                      : "bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
-                  }`}
+                  key={msg.id}
+                  className={`flex ${msg.role === "user" ? "justify-start" : "justify-end"}`}
                 >
-                  <div className="flex items-center justify-between gap-4 mb-1.5">
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        msg.role === "user" ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
-                      }`}
-                    >
-                      {msg.role === "user" ? "أنت" : activeModeMeta.label}
-                    </span>
-                    {msg.role === "assistant" && msg.id !== "welcome" && (
-                      <button
-                        type="button"
-                        onClick={() => void copyText(msg.id, msg.text)}
-                        className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  <div
+                    className={`max-w-[94%] sm:max-w-[85%] rounded-2xl px-4 py-3.5 ${
+                      msg.role === "user"
+                        ? "bg-blue-700 text-white dark:bg-sky-600"
+                        : "bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4 mb-1.5">
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          msg.role === "user" ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
+                        }`}
                       >
-                        {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedId === msg.id ? "نُسخ" : "نسخ"}</span>
-                      </button>
+                        {msg.role === "user" ? "أنت" : activeModeMeta.label}
+                      </span>
+                      {msg.role === "assistant" && msg.id !== "welcome" && msg.text && (
+                        <div className="flex items-center gap-3">
+                          {isLastAi && !loading && (
+                            <button
+                              type="button"
+                              onClick={regenerateLast}
+                              className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>إعادة توليد</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void copyText(msg.id, msg.text)}
+                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                          >
+                            {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedId === msg.id ? "نُسخ" : "نسخ"}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {msg.role === "user" ? (
+                      <SafeMarkdown text={msg.text} />
+                    ) : msg.text ? (
+                      <SafeMarkdown
+                        text={msg.text}
+                        onOpenInEditor={onOpenCodeInIde}
+                        openInEditorLabel="افتح في المحرر"
+                      />
+                    ) : (
+                      <div className="inline-flex items-center gap-2 text-sm text-slate-500">
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-700 dark:text-sky-400" />
+                        <span>يفكر ويكتب الإجابة...</span>
+                      </div>
                     )}
                   </div>
-                  {msg.role === "user" ? (
-                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-                  ) : (
-                    <SafeMarkdown text={msg.text} />
-                  )}
                 </div>
-              </div>
-            ))}
-
-            {loading && (
-              <div className="flex justify-end">
-                <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-300">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-700 dark:text-sky-400" />
-                  <span>جارٍ كتابة الإجابة...</span>
-                </div>
-              </div>
-            )}
+              );
+            })}
 
             {error && (
               <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-300">
@@ -504,14 +740,65 @@ export function AiAssistant({
             </div>
           )}
 
+          {/* Optional Attached Code Box */}
+          {attachOpen && (
+            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold">إرفاق كود مع السؤال:</span>
+                  <select
+                    value={attachedLang}
+                    onChange={(e) => setAttachedLang(e.target.value)}
+                    className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                  >
+                    {["javascript", "typescript", "python", "html", "css", "sql", "php", "java", "cpp", "json", "bash"].map((l) => (
+                      <option key={l} value={l}>{l}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachOpen(false);
+                    setAttachedCode("");
+                  }}
+                  className="p-1 text-slate-500 hover:text-red-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <textarea
+                dir="ltr"
+                rows={4}
+                value={attachedCode}
+                onChange={(e) => setAttachedCode(e.target.value)}
+                placeholder="ألصق الكود هنا..."
+                className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs outline-none focus:border-blue-600"
+              />
+            </div>
+          )}
+
           {/* Composer */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void sendMessage(input);
             }}
-            className="border-t border-slate-200 dark:border-slate-800 p-4 flex items-end gap-3 bg-slate-50/70 dark:bg-slate-950/70"
+            className="border-t border-slate-200 dark:border-slate-800 p-4 flex items-end gap-2.5 bg-slate-50/70 dark:bg-slate-950/70"
           >
+            <button
+              type="button"
+              title="إرفاق كود"
+              onClick={() => setAttachOpen((o) => !o)}
+              className={`h-[44px] px-3 rounded-xl border transition-colors cursor-pointer ${
+                attachOpen || attachedCode
+                  ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-sky-950/40 dark:text-sky-400"
+                  : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900"
+              }`}
+            >
+              <Paperclip className="w-4 h-4" />
+            </button>
+
             <textarea
               rows={2}
               value={input}
@@ -525,14 +812,26 @@ export function AiAssistant({
               placeholder={`اكتب سؤالك في وضع ${activeModeMeta.label}...`}
               className="flex-1 resize-none px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:border-blue-600 focus:outline-none"
             />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 h-[44px] text-sm font-semibold rounded-xl bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Send className="w-4 h-4 rotate-180" />
-              <span>إرسال</span>
-            </button>
+
+            {loading ? (
+              <button
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 h-[44px] text-sm font-semibold rounded-xl bg-red-600 text-white hover:bg-red-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>إيقاف</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 h-[44px] text-sm font-semibold rounded-xl bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Send className="w-4 h-4 rotate-180" />
+                <span>إرسال</span>
+              </button>
+            )}
           </form>
         </div>
       </div>

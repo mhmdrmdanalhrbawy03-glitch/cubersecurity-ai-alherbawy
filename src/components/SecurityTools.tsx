@@ -18,8 +18,24 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TerminalSquare,
   Trash2,
+  Braces,
+  BookOpen,
+  Regex,
+  ScanSearch,
+  ScrollText,
+  Smartphone,
 } from "lucide-react";
+import { ImageForensicsTool } from "./ImageForensicsTool";
+import { PhoneCodesTool } from "./DeviceSafetyHub";
+import {
+  CronChmodTool,
+  HttpPortsRefTool,
+  JsonAndDiffTool,
+  LogAnalyzerTool,
+  RegexLabTool,
+} from "./ExtraDevSecTools";
 import type {
   AiCodeAuditResult,
   AiPhishingResult,
@@ -73,6 +89,13 @@ const TOOL_LIST: Array<{ id: ToolId; label: string; group: string; icon: typeof 
   { id: "prompt", label: "أمان أوامر AI", group: "الذكاء الاصطناعي", icon: Sparkles },
   { id: "configs", label: "مولد إعدادات الأمان", group: "البرمجة", icon: FileCog },
   { id: "subnet", label: "حاسبة الشبكات CIDR", group: "الشبكات", icon: Network },
+  { id: "regex", label: "مختبر التعبيرات النمطية Regex", group: "البرمجة", icon: Regex },
+  { id: "json-diff", label: "منسق JSON ومقارنة Diff", group: "البرمجة", icon: Braces },
+  { id: "cron-chmod", label: "صلاحيات chmod وCron", group: "الأنظمة", icon: TerminalSquare },
+  { id: "http-ports", label: "مرجع HTTP والمنافذ", group: "الشبكات", icon: BookOpen },
+  { id: "log-analyzer", label: "محلل سجلات الأمان", group: "الحماية", icon: ScrollText },
+  { id: "image-forensics", label: "كاشف الصور والفبركة (ELA)", group: "الحماية", icon: ScanSearch },
+  { id: "phone-codes", label: "أكواد الهواتف الآمنة", group: "الأجهزة", icon: Smartphone },
   { id: "history", label: "سجل الفحوصات المحلي", group: "السجل", icon: History },
 ];
 
@@ -1916,7 +1939,16 @@ export function SecurityTools({
             );
           })()}
 
-          {/* 12. LOCAL SCAN HISTORY */}
+          {/* 12–16. EXTRA DEV & CYBERSECURITY TOOLS */}
+          {activeTool === "regex" && <RegexLabTool />}
+          {activeTool === "json-diff" && <JsonAndDiffTool />}
+          {activeTool === "cron-chmod" && <CronChmodTool />}
+          {activeTool === "http-ports" && <HttpPortsRefTool />}
+          {activeTool === "log-analyzer" && <LogAnalyzerTool />}
+          {activeTool === "image-forensics" && <ImageForensicsTool />}
+          {activeTool === "phone-codes" && <PhoneCodesTool />}
+
+          {/* LOCAL SCAN HISTORY */}
           {activeTool === "history" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">

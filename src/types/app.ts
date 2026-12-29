@@ -1,4 +1,18 @@
-export type SectionId = "home" | "languages" | "web" | "tools" | "assistant" | "accounts" | "learn";
+export type SectionId =
+  | "home"
+  | "hemaya"
+  | "find-phone"
+  | "formata"
+  | "academy"
+  | "awareness"
+  | "ide"
+  | "languages"
+  | "web"
+  | "tools"
+  | "assistant"
+  | "accounts"
+  | "learn"
+  | "about";
 
 export type ToolId =
   | "password"
@@ -12,9 +26,27 @@ export type ToolId =
   | "prompt"
   | "configs"
   | "subnet"
+  | "regex"
+  | "json-diff"
+  | "cron-chmod"
+  | "http-ports"
+  | "log-analyzer"
+  | "image-forensics"
+  | "phone-codes"
   | "history";
 
-export type AssistantMode = "tutor" | "web-builder" | "debugger" | "ai-mentor" | "security";
+export type AssistantMode =
+  | "hemaya"
+  | "formata"
+  | "tutor"
+  | "web-builder"
+  | "debugger"
+  | "architect"
+  | "ai-mentor"
+  | "security"
+  | "ctf-coach";
+
+export type ThinkingDepth = "low" | "medium" | "high";
 
 export type RiskLevel = "safe" | "low" | "medium" | "high" | "critical";
 

@@ -2,28 +2,43 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   ArrowLeft,
+  BookOpen,
+  Braces,
   Bug,
   Code2,
   FileCode2,
   Globe,
   KeyRound,
+  Layers,
   Link2,
   Lock,
   MailWarning,
   Menu,
   Moon,
+  Regex,
+  ScanSearch,
+  ScrollText,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
+  Target,
+  TerminalSquare,
   X,
 } from "lucide-react";
+import { AboutPages } from "./components/AboutPages";
 import { AiAssistant } from "./components/AiAssistant";
 import { AccountProtectionHub } from "./components/AccountProtectionHub";
 import { AuthModal } from "./components/AuthModal";
+import { Academy36Hub, AwarenessHub } from "./components/AwarenessAcademyHub";
+import { CodeStudio } from "./components/CodeStudio";
+import { FindPhoneHub, FormataHub } from "./components/DeviceSafetyHub";
+import { HemayaHub } from "./components/HemayaHub";
 import { LanguagesHub } from "./components/LanguagesHub";
 import { LearningHub } from "./components/LearningHub";
 import { SecurityTools } from "./components/SecurityTools";
+import { SiteMenuDrawer } from "./components/SiteMenuDrawer";
 import { WebBuilderGuide } from "./components/WebBuilderGuide";
 import { LEARNING_TRACKS, TRACK_IMAGES, type LearningTrack } from "./data/content";
 import { PROGRAMMING_LANGUAGES } from "./data/languages";
@@ -52,8 +67,8 @@ import {
 
 const NAV_ITEMS: Array<{ id: SectionId; label: string }> = [
   { id: "home", label: "الرئيسية" },
+  { id: "ide", label: "محرر الأكواد" },
   { id: "languages", label: "لغات البرمجة" },
-  { id: "web", label: "إنشاء ويب" },
   { id: "tools", label: "الأدوات" },
   { id: "assistant", label: "المساعد الذكي" },
 ];
@@ -142,14 +157,65 @@ const QUICK_TOOL_CARDS: Array<{
     meta: "أساسيات الشبكات",
     icon: Globe,
   },
+  {
+    id: "regex",
+    title: "مختبر التعبيرات النمطية Regex",
+    desc: "اختبر أنماط Regex مباشرة مع تلوين التطابقات وتحذير ReDoS وقوالب جاهزة.",
+    meta: "أداة مطوّرين",
+    icon: Regex,
+  },
+  {
+    id: "json-diff",
+    title: "منسق JSON ومقارنة Diff",
+    desc: "نسّق واضغط JSON وحوّله إلى TypeScript Interface وقارن الكود سطراً بسطر.",
+    meta: "إنتاجية البرمجة",
+    icon: Braces,
+  },
+  {
+    id: "cron-chmod",
+    title: "صلاحيات chmod وجدول Cron",
+    desc: "احسب صلاحيات Linux مع تحذير 777 وحلّل تعبيرات Cron بالعربية.",
+    meta: "إدارة الأنظمة",
+    icon: TerminalSquare,
+  },
+  {
+    id: "http-ports",
+    title: "مرجع HTTP والمنافذ الأمنية",
+    desc: "دليل بحث سريع لأكواد حالة HTTP وأشهر منافذ TCP/UDP وتأمينها.",
+    meta: "مرجع الشبكات",
+    icon: BookOpen,
+  },
+  {
+    id: "log-analyzer",
+    title: "محلل سجلات الأمان",
+    desc: "ارصد هجمات التخمين وSQLi وXSS وفحص الملفات الحساسة داخل سجلات Nginx/Apache.",
+    meta: "تحليل دفاعي",
+    icon: ScrollText,
+  },
+  {
+    id: "image-forensics",
+    title: "كاشف الصور المولّدة والفبركة",
+    desc: "افحص البيانات الوصفية AI/EXIF وخريطة ELA محلياً دون رفع الصورة لأي خادم.",
+    meta: "فحص محلي 100%",
+    icon: ScanSearch,
+  },
+  {
+    id: "phone-codes",
+    title: "أكواد الهواتف الآمنة",
+    desc: "دليل أكواد الفحص (*#06# و*#21#) وإلغاء تحويل المكالمات (##002#) بأمان.",
+    meta: "حماية الهاتف",
+    icon: Smartphone,
+  },
 ];
 
 const AI_MODES_HOME: Array<{ mode: AssistantMode; title: string; desc: string; icon: typeof Code2 }> = [
-  { mode: "tutor", title: "معلم برمجة", desc: "يشرح أي لغة برمجة بتمارين عملية", icon: Code2 },
+  { mode: "tutor", title: "معلم برمجة", desc: "يشرح أي لغة بتمارين عملية", icon: Code2 },
   { mode: "web-builder", title: "باني مواقع", desc: "يكتب صفحات ويب عربية جاهزة", icon: Globe },
-  { mode: "debugger", title: "مصحح أخطاء", desc: "يجد سبب الخطأ ويصلح الكود فوراً", icon: Bug },
+  { mode: "debugger", title: "مصحح أخطاء", desc: "يجد سبب الخطأ ويصلح الكود", icon: Bug },
+  { mode: "architect", title: "مهندس أنظمة", desc: "تصميم قواعد بيانات وAPIs", icon: Layers },
   { mode: "ai-mentor", title: "خبير AI", desc: "هندسة أوامر وRAG وأمن النماذج", icon: Sparkles },
-  { mode: "security", title: "أمن سيبراني", desc: "حماية الحسابات والمواقع والدفاع", icon: ShieldCheck },
+  { mode: "security", title: "أمن سيبراني", desc: "حماية الحسابات والمواقع", icon: ShieldCheck },
+  { mode: "ctf-coach", title: "مدرّب أمان دفاعي", desc: "OWASP وتحليل السجلات والتشفير", icon: Target },
 ];
 
 const LOCAL_LANG_KEY = "madar_completed_languages_v1";
@@ -172,7 +238,11 @@ export default function App() {
   const [initialLangId, setInitialLangId] = useState<string>("python");
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | undefined>(undefined);
   const [pendingAiMode, setPendingAiMode] = useState<AssistantMode>("tutor");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [incomingIdeCode, setIncomingIdeCode] = useState<{ code: string; lang: string; nonce: number } | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hemayaTab, setHemayaTab] = useState<"overview" | "emergency" | "removal" | "threats" | "faq" | "report">("overview");
+  const [awarenessTab, setAwarenessTab] = useState<"simulator" | "whatsapp" | "radar">("simulator");
+  const [aboutTab, setAboutTab] = useState<"about" | "privacy" | "terms">("about");
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
@@ -238,7 +308,7 @@ export default function App() {
 
   const navigate = (next: SectionId) => {
     setSection(next);
-    setMobileMenuOpen(false);
+    setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -256,6 +326,11 @@ export default function App() {
     setPendingAiMode(mode);
     setPendingAiPrompt(question);
     navigate("assistant");
+  };
+
+  const openCodeInIde = (code: string, lang: string) => {
+    setIncomingIdeCode({ code, lang, nonce: Date.now() });
+    navigate("ide");
   };
 
   const toggleLanguageCompleted = (langId: string) => {
@@ -358,48 +433,15 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((o) => !o)}
-              aria-label="القائمة"
-              className="md:hidden p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="أقسام الموقع"
+              title="أقسام الموقع"
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <Menu className="w-5 h-5" />
             </button>
           </div>
         </div>
-
-        {/* Mobile menu */}
-        {mobileMenuOpen && (
-          <nav className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className={`text-right px-3 py-2.5 text-sm rounded-lg cursor-pointer ${
-                  section === item.id
-                    ? "bg-blue-50 text-blue-800 font-semibold dark:bg-sky-950/40 dark:text-sky-300"
-                    : "text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => navigate("accounts")}
-              className="text-right px-3 py-2.5 text-sm rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer"
-            >
-              حماية الحسابات
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("learn")}
-              className="text-right px-3 py-2.5 text-sm rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer"
-            >
-              المسارات التعليمية
-            </button>
-          </nav>
-        )}
       </header>
 
       {/* Main Content */}
@@ -418,30 +460,30 @@ export default function App() {
                       تعلّم جميع لغات البرمجة وابنِ مواقعك واحمِ حساباتك من مكان واحد
                     </h1>
                     <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-                      دليل عملي لـ 17 لغة برمجة، معمل مباشر لبناء وتجربة مواقع الويب، 9 أدوات فحص وكشف أمني حقيقية، وحماية متكاملة للحسابات مدعومة بمساعد ذكي متعدد الأوضاع.
+                      محرر أكواد متكامل يشبه VS Code مع مساعد مدمج ومعاينة حية، دليل لـ 17 لغة برمجة، 16 أداة برمجية وأمنية، وحماية شاملة لواتساب والحسابات.
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                       <button
                         type="button"
-                        onClick={() => navigate("languages")}
+                        onClick={() => navigate("ide")}
                         className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <span>ابدأ تعلم البرمجة</span>
+                        <span>افتح محرر الأكواد</span>
                         <ArrowLeft className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigate("web")}
+                        onClick={() => navigate("assistant")}
                         className="px-6 py-3 text-sm font-semibold text-white bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        معمل إنشاء الويب
+                        المساعد الذكي المطوّر
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate("accounts")}
                         className="px-4 py-3 text-sm font-medium text-slate-300 hover:text-white underline-offset-4 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        دليل حماية الحسابات
+                        حماية واتساب والحسابات
                       </button>
                     </div>
                   </div>
@@ -467,23 +509,77 @@ export default function App() {
                 {/* Stats Row */}
                 <div className="mt-14 pt-8 border-t border-slate-800 grid grid-cols-2 lg:grid-cols-4 gap-6">
                   <div>
+                    <p className="text-3xl font-extrabold text-white tabular-nums">36</p>
+                    <p className="text-xs text-slate-400 mt-1">درساً في أكاديمية الأمن السيبراني</p>
+                  </div>
+                  <div>
+                    <p className="text-3xl font-extrabold text-white tabular-nums">18</p>
+                    <p className="text-xs text-slate-400 mt-1">أداة فحص وبرمجة وكشف صور</p>
+                  </div>
+                  <div>
+                    <p className="text-3xl font-extrabold text-white tabular-nums">9</p>
+                    <p className="text-xs text-slate-400 mt-1">خبراء AI (حماية، فرمتة، برمجة)</p>
+                  </div>
+                  <div>
                     <p className="text-3xl font-extrabold text-white tabular-nums">17</p>
-                    <p className="text-xs text-slate-400 mt-1">لغة برمجة بأمثلة وخرائط تعلم</p>
-                  </div>
-                  <div>
-                    <p className="text-3xl font-extrabold text-white tabular-nums">11</p>
-                    <p className="text-xs text-slate-400 mt-1">أداة فحص وتشفير وشبكات وإعدادات</p>
-                  </div>
-                  <div>
-                    <p className="text-3xl font-extrabold text-white tabular-nums">7</p>
-                    <p className="text-xs text-slate-400 mt-1">أدلة لتأمين واتساب والتطبيقات</p>
-                  </div>
-                  <div>
-                    <p className="text-3xl font-extrabold text-white tabular-nums">25</p>
-                    <p className="text-xs text-slate-400 mt-1">خطوة عملية لحماية الحسابات</p>
+                    <p className="text-xs text-slate-400 mt-1">لغة برمجة مع محرر VS Code</p>
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* Safety & Awareness Highlight Strip */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setHemayaTab("overview");
+                  navigate("hemaya");
+                }}
+                className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/60 hover:border-red-500 transition-colors space-y-2 cursor-pointer"
+              >
+                <p className="text-xs font-semibold text-red-600 dark:text-red-400">دعم سري وفوري</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">قسم «حماية»</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  StopNCII وTake It Down، 8 أنواع تهديدات، خطة الطوارئ والإبلاغ الرسمي.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("find-phone")}
+                className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-600 dark:hover:border-sky-500 transition-colors space-y-2 cursor-pointer"
+              >
+                <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">أندرويد · سامسونج · آيفون</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">مركز العثور على الهاتف</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  روابط التتبع الرسمية، فحص رقم IMEI (Luhn)، وأكواد الهواتف الآمنة.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("formata")}
+                className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-600 dark:hover:border-sky-500 transition-colors space-y-2 cursor-pointer"
+              >
+                <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">الوعي وحماية البيانات</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">قسم «الفرمطة»</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  حقيقة «اللينك اللي بيفرمت»، الفرمطة عن بُعد، التأمين والاسترداد.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("academy")}
+                className="text-right p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-600 dark:hover:border-sky-500 transition-colors space-y-2 cursor-pointer"
+              >
+                <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">أكاديمية الأمن السيبراني</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">الدورة الكاملة (36 درساً)</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  6 وحدات عملية مع المحاكاة التفاعلية ومشاكل واتساب ورادار التهديدات.
+                </p>
+              </button>
             </section>
 
             {/* All Languages Quick Explorer */}
@@ -540,7 +636,7 @@ export default function App() {
                   <div className="space-y-2 max-w-2xl">
                     <p className="text-xs font-medium text-sky-400">المساعد الذكي المطوّر</p>
                     <h2 className="text-2xl sm:text-3xl font-extrabold">
-                      5 خبراء متخصصين لمساعدتك فوراً مع حفظ المحادثات
+                      7 خبراء متخصصين ببث مباشر فوري وربط مع محرر الأكواد
                     </h2>
                   </div>
                   <button
@@ -552,7 +648,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {AI_MODES_HOME.map((m) => {
                     const Icon = m.icon;
                     return (
@@ -705,6 +801,44 @@ export default function App() {
           </div>
         )}
 
+        {section === "hemaya" && (
+          <HemayaHub
+            key={hemayaTab}
+            initialTab={hemayaTab}
+            onOpenAiHemaya={(q) => askAi(q || "أريد مساعدة سرية وهادئة في موقف ابتزاز إلكتروني.", "hemaya")}
+            onOpenImageLab={() => openTool("image-forensics")}
+            onOpenAccountProtection={() => navigate("accounts")}
+          />
+        )}
+
+        {section === "find-phone" && <FindPhoneHub />}
+
+        {section === "formata" && (
+          <FormataHub
+            onOpenAiFormata={(q) => askAi(q || "أريد فهم الفرمطة وحماية بياناتي من المسح.", "formata")}
+          />
+        )}
+
+        {section === "academy" && (
+          <Academy36Hub onAskAi={(q) => askAi(q, "security")} />
+        )}
+
+        {section === "awareness" && (
+          <AwarenessHub key={awarenessTab} initialTab={awarenessTab} />
+        )}
+
+        {section === "about" && (
+          <AboutPages key={aboutTab} initialTab={aboutTab} />
+        )}
+
+        {section === "ide" && (
+          <CodeStudio
+            incomingCode={incomingIdeCode}
+            onIncomingConsumed={() => setIncomingIdeCode(null)}
+            onOpenWebGuide={() => navigate("web")}
+          />
+        )}
+
         {section === "languages" && (
           <LanguagesHub
             initialLanguageId={initialLangId}
@@ -736,6 +870,7 @@ export default function App() {
             initialPrompt={pendingAiPrompt}
             onPromptConsumed={() => setPendingAiPrompt(undefined)}
             onRequestAuth={() => setAuthModalOpen(true)}
+            onOpenCodeInIde={openCodeInIde}
           />
         )}
 
@@ -754,33 +889,74 @@ export default function App() {
 
       {/* Footer with secondary quick links & theme switcher */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
-            <span className="font-extrabold text-slate-900 dark:text-white text-sm">مدار</span>
-            <button type="button" onClick={() => navigate("accounts")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              حماية الحسابات
-            </button>
-            <button type="button" onClick={() => navigate("learn")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              المسارات التعليمية
-            </button>
-            <button type="button" onClick={() => navigate("languages")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              جميع لغات البرمجة
-            </button>
-            <button type="button" onClick={() => navigate("web")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              معمل إنشاء الويب
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
+              <span className="font-extrabold text-slate-900 dark:text-white text-sm">مدار</span>
+              <button type="button" onClick={() => { setHemayaTab("overview"); navigate("hemaya"); }} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                حماية
+              </button>
+              <button type="button" onClick={() => navigate("find-phone")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                العثور على الهاتف
+              </button>
+              <button type="button" onClick={() => navigate("formata")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                الفرمطة
+              </button>
+              <button type="button" onClick={() => navigate("academy")} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                الأكاديمية (36 درساً)
+              </button>
+              <button type="button" onClick={() => { setAboutTab("about"); navigate("about"); }} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                من نحن
+              </button>
+              <button type="button" onClick={() => { setAboutTab("privacy"); navigate("about"); }} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                الخصوصية
+              </button>
+              <button type="button" onClick={() => { setAboutTab("terms"); navigate("about"); }} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                الشروط
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-          >
-            {theme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}</span>
-          </button>
+          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 text-center">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              برعاية وتطوير محمد رمضان الحرباوي
+            </p>
+          </div>
         </div>
       </footer>
+
+      <SiteMenuDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        onNavigate={navigate}
+        onOpenTool={openTool}
+        onOpenAiMode={(m) => {
+          setPendingAiMode(m);
+          navigate("assistant");
+        }}
+        onOpenHemayaTab={(t) => {
+          setHemayaTab(t);
+          navigate("hemaya");
+        }}
+        onOpenAwarenessTab={(t) => {
+          setAwarenessTab(t);
+          navigate("awareness");
+        }}
+        onOpenAboutTab={(t) => {
+          setAboutTab(t);
+          navigate("about");
+        }}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
 
       <AuthModal
         open={authModalOpen}

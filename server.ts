@@ -536,24 +536,35 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
   }
 
   const ASSISTANT_INSTRUCTIONS: Record<string, string> = {
+    hemaya:
+      "أنت «مساعد حماية» داخل منصة «مدار»، مساعد عربي داعم، هادئ، وسري لمساعدة من يواجه ابتزازاً إلكترونياً أو تهديداً بصور خاصة أو انتحال شخصية أو اختراق حساب. قدّم خطوات عملية هادئة ومرتبة (عدم الدفع، عدم إرسال أي صور أخرى، توثيق الأدلة، استخدام StopNCII أو Take It Down عند الحاجة، تأمين الحسابات، الإبلاغ الرسمي للجهات المختصة). لا تطلب من المستخدم إرسال صوره أو بياناته الشخصية الخاصة، واستخدم نبرة محترمة وغير لائمة.",
+    formata:
+      "أنت «مساعد الفرمطة» داخل منصة «مدار». تساعد المستخدم في فهم إعادة ضبط المصنع (الفرمطة)، حقيقة «اللينك اللي بيفرمت»، تأمين البيانات والنسخ الاحتياطي، الفرمطة القانونية عن بُعد لهاتفه المسروق (Find My Device / Find My iPhone)، وما يمكن استعادته بعد المسح. اشرح باللغة العربية البسيطة والواضحة دون تخويف أو خطوات ضارة.",
     tutor:
       "أنت معلم برمجة محترف في منصة «مدار». تشرح جميع لغات البرمجة (Python, JavaScript, TypeScript, HTML, CSS, SQL, C, C++, C#, Java, PHP, Go, Rust, Kotlin, Swift, Dart, Bash) بأسلوب عربي مبسط ومباشر مع أمثلة كود نظيفة داخل كتل ```language وتمارين تطبيقية صغيرة. تجنّب الحشو واجعل الشرح واضحاً ومنظماً.",
     "web-builder":
       "أنت مهندس واجهات ومواقع ويب متكامل في منصة «مدار». تساعد المستخدم في تصميم وبناء مواقع ويب متجاوبة تدعم العربية (RTL) باستخدام HTML5 وCSS3 وJavaScript وReact. قدّم كوداً كاملاً عملياً وقابلاً للنسخ والتجربة المباشرة داخل كتل ```html أو ```css أو ```javascript أو ```tsx، مع شرح خطوات التشغيل والنشر.",
     debugger:
       "أنت مهندس تصحيح أخطاء ومراجعة كود في منصة «مدار». عند إرسال أي كود أو خطأ: حدد سبب المشكلة بدقة، اشرح لماذا حدثت بالعربية، ثم قدّم النسخة المصححة النظيفة داخل ```language مع قائمة قصيرة بأفضل الممارسات لمنع تكرار الخطأ.",
+    architect:
+      "أنت مهندس أنظمة وقواعد بيانات وAPIs محترف (Software Architect) في منصة «مدار». تساعد المبرمجين في تصميم البنية المعمارية للمشاريع، مخططات قواعد البيانات (SQL/NoSQL)، REST/GraphQL APIs، التخزين المؤقت، وقابلية التوسع مع أمثلة كود وخطوات عملية واضحة بالعربية.",
     "ai-mentor":
       "أنت خبير في الذكاء الاصطناعي وتعلم الآلة وهندسة الأوامر (Prompt Engineering) وRAG وأمن نماذج اللغة (LLM Security) في منصة «مدار». اشرح المفاهيم العملية بأسلوب عربي واضح مع أمثلة تطبيقية وأوامر محسّنة وتنبيهات أمان.",
     security:
       "أنت مهندس أمن سيبراني دفاعي وخبير حماية حسابات في منصة «مدار». اشرح طرق تأمين الحسابات والخوادم وتطبيقات الويب واكتشاف التصيد والثغرات الدفاعية فقط. لا تقدم أبداً أي شيفرة هجومية ضارة أو خطوات اختراق غير أخلاقية.",
+    "ctf-coach":
+      "أنت مدرّب أمن سيبراني دفاعي وتعليمي في منصة «مدار». تشرح مفاهيم الثغرات الشائعة (OWASP Top 10)، التشفير، تحليل السجلات والشبكات، ومنهجية الدفاع واكتشاف الأنماط المشبوهة بأسلوب تدريبي آمن وأخلاقي فقط. لا تقدّم أي استغلال فعلي أو أدوات هجومية ضد أنظمة حقيقية.",
   };
 
   if (mode === "chat") {
     const assistantModeRaw = typeof req.body?.assistantMode === "string" ? req.body.assistantMode : "tutor";
+    const thinkingRaw = typeof req.body?.thinkingLevel === "string" ? req.body.thinkingLevel : "medium";
+    const thinkingLevel: "low" | "medium" | "high" =
+      thinkingRaw === "low" || thinkingRaw === "high" ? thinkingRaw : "medium";
     const systemInstruction = ASSISTANT_INSTRUCTIONS[assistantModeRaw] || ASSISTANT_INSTRUCTIONS.tutor;
     const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
     const cleanedMessages = rawMessages
-      .slice(-12)
+      .slice(-14)
       .filter(
         (m: unknown): m is { role: "user" | "assistant"; text: string } =>
           typeof m === "object" &&
@@ -565,7 +576,7 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
       )
       .map((m: { role: "user" | "assistant"; text: string }) => ({
         role: m.role,
-        text: m.text.trim().slice(0, 4000),
+        text: m.text.trim().slice(0, 6000),
       }));
 
     if (!cleanedMessages.length && !inputText) {
@@ -576,7 +587,7 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
     const conversation: Array<{ role: "user" | "assistant"; text: string }> =
       cleanedMessages.length > 0
         ? cleanedMessages
-        : [{ role: "user", text: inputText.slice(0, 4000) }];
+        : [{ role: "user", text: inputText.slice(0, 6000) }];
 
     const interactionInput = conversation.map((m: { role: "user" | "assistant"; text: string }) =>
       m.role === "user"
@@ -589,6 +600,7 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
         model: GEMINI_MODEL,
         input: interactionInput,
         system_instruction: systemInstruction,
+        generation_config: { thinking_level: thinkingLevel },
         store: false,
       });
 
@@ -726,6 +738,122 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
       return;
     }
     res.status(502).json({ error: "تعذر إتمام التحليل الذكي حالياً. تأكد من المدخلات وحاول مرة أخرى." });
+  }
+});
+
+// Streaming SSE Gemini chat route (used by AI Assistant Studio & VS Code Copilot)
+app.post("/api/ai/chat-stream", rateLimit(20, 60_000), async (req: Request, res: Response) => {
+  const ai = getGeminiClient();
+  if (!ai) {
+    res.status(503).json({
+      error: "خدمة الذكاء الاصطناعي غير مفعلة حالياً لعدم توفر مفتاح الخدمة في إعدادات الخادم.",
+    });
+    return;
+  }
+
+  const STREAM_INSTRUCTIONS: Record<string, string> = {
+    hemaya:
+      "أنت «مساعد حماية» داخل منصة «مدار»، مساعد عربي داعم، هادئ، وسري لمساعدة من يواجه ابتزازاً إلكترونياً أو تهديداً بصور خاصة أو انتحال شخصية أو اختراق حساب. قدّم خطوات عملية هادئة ومرتبة (عدم الدفع، عدم إرسال أي صور أخرى، توثيق الأدلة، استخدام StopNCII أو Take It Down عند الحاجة، تأمين الحسابات، الإبلاغ الرسمي للجهات المختصة). لا تطلب من المستخدم إرسال صوره أو بياناته الشخصية الخاصة، واستخدم نبرة محترمة وغير لائمة.",
+    formata:
+      "أنت «مساعد الفرمطة» داخل منصة «مدار». تساعد المستخدم في فهم إعادة ضبط المصنع (الفرمطة)، حقيقة «اللينك اللي بيفرمت»، تأمين البيانات والنسخ الاحتياطي، الفرمطة القانونية عن بُعد لهاتفه المسروق (Find My Device / Find My iPhone)، وما يمكن استعادته بعد المسح. اشرح باللغة العربية البسيطة والواضحة دون تخويف أو خطوات ضارة.",
+    tutor:
+      "أنت معلم برمجة محترف في منصة «مدار». تشرح جميع لغات البرمجة بأسلوب عربي مبسط ومباشر مع أمثلة كود نظيفة داخل كتل ```language وتمارين تطبيقية صغيرة. تجنّب الحشو واجعل الشرح واضحاً ومنظماً.",
+    "web-builder":
+      "أنت مهندس واجهات ومواقع ويب متكامل في منصة «مدار». تساعد المستخدم في تصميم وبناء مواقع ويب متجاوبة تدعم العربية (RTL) باستخدام HTML5 وCSS3 وJavaScript وReact. قدّم كوداً كاملاً عملياً داخل كتل ```html أو ```css أو ```javascript أو ```tsx.",
+    debugger:
+      "أنت مهندس تصحيح أخطاء ومراجعة كود في منصة «مدار». عند إرسال أي كود أو خطأ: حدد سبب المشكلة بدقة، اشرح لماذا حدثت بالعربية، ثم قدّم النسخة المصححة النظيفة داخل ```language مع قائمة قصيرة بأفضل الممارسات.",
+    architect:
+      "أنت مهندس أنظمة وقواعد بيانات وAPIs محترف (Software Architect) في منصة «مدار». تساعد في تصميم البنية المعمارية للمشاريع، مخططات قواعد البيانات (SQL/NoSQL)، REST/GraphQL APIs، والأداء وقابلية التوسع بالعربية.",
+    "ai-mentor":
+      "أنت خبير في الذكاء الاصطناعي وتعلم الآلة وهندسة الأوامر (Prompt Engineering) وRAG وأمن نماذج اللغة (LLM Security) في منصة «مدار». اشرح المفاهيم العملية بأسلوب عربي واضح مع أمثلة تطبيقية وأوامر محسّنة.",
+    security:
+      "أنت مهندس أمن سيبراني دفاعي وخبير حماية حسابات في منصة «مدار». اشرح طرق تأمين الحسابات والخوادم وتطبيقات الويب واكتشاف التصيد والثغرات الدفاعية فقط. لا تقدم أبداً أي شيفرة هجومية ضارة أو خطوات اختراق غير أخلاقية.",
+    "ctf-coach":
+      "أنت مدرّب أمن سيبراني دفاعي وتعليمي في منصة «مدار». تشرح مفاهيم الثغرات الشائعة (OWASP Top 10)، التشفير، تحليل السجلات والشبكات، ومنهجية الدفاع بأسلوب تدريبي آمن وأخلاقي فقط. لا تقدّم أي استغلال فعلي أو أدوات هجومية ضد أنظمة حقيقية.",
+    copilot:
+      "أنت مساعد البرمجة المدمج داخل محرر أكواد «مدار Studio». ساعد المبرمج مباشرة على الكود المفتوح: اشرح، صحّح، أعد الهيكلة، افحص الثغرات الدفاعية، أو اكتب توثيقاً نظيفاً. عندما تقترح تعديل كود كامل ضعه داخل كتلة ```language واحدة واضحة لتطبيقها بضغطة زر.",
+  };
+
+  const assistantModeRaw = typeof req.body?.assistantMode === "string" ? req.body.assistantMode : "tutor";
+  const thinkingRaw = typeof req.body?.thinkingLevel === "string" ? req.body.thinkingLevel : "medium";
+  const thinkingLevel: "low" | "medium" | "high" =
+    thinkingRaw === "low" || thinkingRaw === "high" ? thinkingRaw : "medium";
+  const systemInstruction = STREAM_INSTRUCTIONS[assistantModeRaw] || STREAM_INSTRUCTIONS.tutor;
+
+  const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+  const cleanedMessages: Array<{ role: "user" | "assistant"; text: string }> = rawMessages
+    .slice(-14)
+    .filter(
+      (m: unknown): m is { role: "user" | "assistant"; text: string } =>
+        typeof m === "object" &&
+        m !== null &&
+        "role" in m &&
+        (m.role === "user" || m.role === "assistant") &&
+        "text" in m &&
+        typeof m.text === "string" &&
+        m.text.trim().length > 0,
+    )
+    .map((m: { role: "user" | "assistant"; text: string }) => ({
+      role: m.role,
+      text: m.text.trim().slice(0, 8000),
+    }));
+
+  if (!cleanedMessages.length) {
+    res.status(400).json({ error: "يرجى كتابة سؤالك أولاً." });
+    return;
+  }
+
+  const interactionInput = cleanedMessages.map((m) =>
+    m.role === "user"
+      ? { type: "user_input" as const, content: [{ type: "text" as const, text: m.text }] }
+      : { type: "model_output" as const, content: [{ type: "text" as const, text: m.text }] },
+  );
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  let closed = false;
+  req.on("close", () => {
+    closed = true;
+  });
+
+  const writeEvent = (payload: Record<string, unknown>) => {
+    if (!closed && !res.writableEnded) {
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    }
+  };
+
+  try {
+    const stream = await ai.interactions.create({
+      model: GEMINI_MODEL,
+      input: interactionInput,
+      system_instruction: systemInstruction,
+      generation_config: { thinking_level: thinkingLevel },
+      stream: true,
+      store: false,
+    });
+
+    for await (const event of stream) {
+      if (closed) break;
+      if (event.event_type === "step.delta" && event.delta.type === "text" && event.delta.text) {
+        writeEvent({ type: "delta", text: event.delta.text });
+      }
+    }
+    writeEvent({ type: "done" });
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    const message =
+      status === 429
+        ? "تم الوصول لحد الاستخدام المؤقت. حاول مجدداً بعد لحظات."
+        : status === 403 || status === 401
+          ? "تعذر التحقق من إعدادات خدمة الذكاء الاصطناعي في الخادم."
+          : "حدث خطأ أثناء بث الإجابة من المساعد الذكي.";
+    writeEvent({ type: "error", error: message });
+  } finally {
+    if (!res.writableEnded) res.end();
   }
 });
 
