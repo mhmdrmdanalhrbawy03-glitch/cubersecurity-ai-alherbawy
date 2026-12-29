@@ -879,6 +879,11 @@ app.post("/api/ai/chat-stream", rateLimit(20, 60_000), async (req: Request, res:
   }
 });
 
+// Explicit JSON 404 for unknown API routes (never fall through to SPA index.html)
+app.all("/api/*", (_req: Request, res: Response) => {
+  res.status(404).json({ error: "مسار API المطلوب غير موجود على الخادم." });
+});
+
 // Mount Vite in dev or serve static dist in production
 async function startServer() {
   if (!IS_PROD) {

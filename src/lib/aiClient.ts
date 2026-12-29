@@ -34,6 +34,12 @@ async function readErrorMessage(res: Response): Promise<string> {
     return "خدمة الذكاء الاصطناعي غير متاحة حالياً. تحقّق من مفتاح GEMINI_API_KEY في Settings > Secrets.";
   }
   if (res.status === 404) {
+    const healthOk = await fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (!healthOk) {
+      return "هذا الرابط يفتح نسخة بدون خادم خلفي (Backend) مفعّل، لذا تتوقف مسارات /api/. افتح رابط المعاينة المباشرة (Dev) أو أعد نشر التطبيق لتشغيل الخادم.";
+    }
     return "مسار خدمة الذكاء الاصطناعي غير متاح على الخادم الحالي. أعد تشغيل الخادم أو حدّث الصفحة.";
   }
   return `تعذر الحصول على رد من الخادم (رمز ${res.status}). أعد المحاولة بعد قليل.`;
