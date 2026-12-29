@@ -672,6 +672,26 @@ export function CodeStudio({ incomingCode, onIncomingConsumed, onOpenWebGuide }:
       const decoder = new TextDecoder();
       let buffer = "";
       let accumulated = "";
+      let receivedError = false;
+
+      const handleChunk = (chunk: string) => {
+        const line = chunk.trim();
+        if (!line.startsWith("data:")) return;
+        try {
+          const payload = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; error?: string };
+          if (payload.type === "delta" && payload.text) {
+            accumulated += payload.text;
+            setCopilotMessages((prev) => prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)));
+          } else if (payload.type === "error" && payload.error) {
+            receivedError = true;
+            setCopilotMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, text: payload.error || "حدث خطأ." } : m)),
+            );
+          }
+        } catch {
+          // ignore malformed chunk
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
@@ -679,24 +699,21 @@ export function CodeStudio({ incomingCode, onIncomingConsumed, onOpenWebGuide }:
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split("\n\n");
         buffer = events.pop() || "";
-
         for (const chunk of events) {
-          const line = chunk.trim();
-          if (!line.startsWith("data:")) continue;
-          try {
-            const payload = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; error?: string };
-            if (payload.type === "delta" && payload.text) {
-              accumulated += payload.text;
-              setCopilotMessages((prev) => prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)));
-            } else if (payload.type === "error" && payload.error) {
-              setCopilotMessages((prev) =>
-                prev.map((m) => (m.id === aiMsgId ? { ...m, text: payload.error || "حدث خطأ." } : m)),
-              );
-            }
-          } catch {
-            // ignore malformed chunk
-          }
+          handleChunk(chunk);
         }
+      }
+      if (buffer.trim()) {
+        handleChunk(buffer);
+      }
+      if (!accumulated.trim() && !receivedError) {
+        setCopilotMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiMsgId
+              ? { ...m, text: "لم تصل إجابة من الخادم. تحقّق من مفتاح Gemini في Settings > Secrets ثم أعد المحاولة." }
+              : m,
+          ),
+        );
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {

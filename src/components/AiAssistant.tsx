@@ -419,6 +419,30 @@ export function AiAssistant({
       const decoder = new TextDecoder();
       let buffer = "";
       let accumulated = "";
+      let receivedError = false;
+
+      const handleChunk = (chunk: string) => {
+        const line = chunk.trim();
+        if (!line.startsWith("data:")) return;
+        try {
+          const payload = JSON.parse(line.slice(5).trim()) as {
+            type: string;
+            text?: string;
+            error?: string;
+          };
+          if (payload.type === "delta" && payload.text) {
+            accumulated += payload.text;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)),
+            );
+          } else if (payload.type === "error" && payload.error) {
+            receivedError = true;
+            setError(payload.error);
+          }
+        } catch {
+          // skip malformed chunk
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
@@ -426,28 +450,12 @@ export function AiAssistant({
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split("\n\n");
         buffer = events.pop() || "";
-
         for (const chunk of events) {
-          const line = chunk.trim();
-          if (!line.startsWith("data:")) continue;
-          try {
-            const payload = JSON.parse(line.slice(5).trim()) as {
-              type: string;
-              text?: string;
-              error?: string;
-            };
-            if (payload.type === "delta" && payload.text) {
-              accumulated += payload.text;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)),
-              );
-            } else if (payload.type === "error" && payload.error) {
-              setError(payload.error);
-            }
-          } catch {
-            // skip malformed chunk
-          }
+          handleChunk(chunk);
         }
+      }
+      if (buffer.trim()) {
+        handleChunk(buffer);
       }
 
       if (accumulated.trim()) {
@@ -459,6 +467,9 @@ export function AiAssistant({
         await persistThread(finalList, currentMode);
       } else {
         setMessages(nextHistory);
+        if (!receivedError) {
+          setError("لم تصل إجابة من الخادم. تحقّق من إعداد مفتاح Gemini في Settings > Secrets ثم أعد المحاولة.");
+        }
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {

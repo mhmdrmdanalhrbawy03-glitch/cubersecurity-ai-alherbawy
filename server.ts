@@ -82,6 +82,36 @@ function getGeminiClient(): GoogleGenAI | null {
   return cachedAi;
 }
 
+function mapGeminiError(err: unknown): { status: number; message: string } {
+  const status = (err as { status?: number })?.status;
+  const rawMessage = String((err as { message?: string })?.message || "");
+  const lower = rawMessage.toLowerCase();
+
+  if (lower.includes("free tier is not available") || lower.includes("set up billing")) {
+    return {
+      status: 403,
+      message:
+        "المشروع المرتبط بمفتاح Gemini يحتاج تفعيل الفوترة (Billing) لأن الفئة المجانية غير متاحة لهذا المشروع. افتح Settings > Secrets واختر مفتاحاً مفعّلاً عليه الفوترة.",
+    };
+  }
+  if (status === 429 || lower.includes("resource_exhausted")) {
+    return {
+      status: 429,
+      message: "تم الوصول لحد الاستخدام المؤقت. حاول مجدداً بعد لحظات أو تحقّق من خطة المفتاح في Settings > Secrets.",
+    };
+  }
+  if (status === 403 || status === 401 || lower.includes("api_key_invalid") || lower.includes("permission_denied")) {
+    return {
+      status: 503,
+      message: "تعذر التحقق من مفتاح Gemini API. تأكد من صلاحية المفتاح في Settings > Secrets.",
+    };
+  }
+  return {
+    status: 502,
+    message: "حدث خطأ أثناء الاتصال بخدمة الذكاء الاصطناعي. حاول مجدداً بعد لحظات.",
+  };
+}
+
 // IPv4 / IPv6 private & reserved range guards to block SSRF
 function isPrivateOrReservedIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
@@ -618,16 +648,8 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
 
       res.json({ reply });
     } catch (err) {
-      const status = (err as { status?: number })?.status;
-      if (status === 429) {
-        res.status(429).json({ error: "تم الوصول لحد الاستخدام المؤقت. حاول مجدداً بعد لحظات." });
-        return;
-      }
-      if (status === 403 || status === 401) {
-        res.status(503).json({ error: "تعذر التحقق من إعدادات خدمة الذكاء الاصطناعي في الخادم." });
-        return;
-      }
-      res.status(502).json({ error: "حدث خطأ أثناء الاتصال بخدمة الذكاء الاصطناعي." });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
     }
     return;
   }
@@ -738,12 +760,8 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
     const parsed = JSON.parse(jsonText);
     res.json({ mode: modeKey, result: parsed });
   } catch (err) {
-    const status = (err as { status?: number })?.status;
-    if (status === 429) {
-      res.status(429).json({ error: "تم الوصول لحد الاستخدام المؤقت. حاول مجدداً بعد لحظات." });
-      return;
-    }
-    res.status(502).json({ error: "تعذر إتمام التحليل الذكي حالياً. تأكد من المدخلات وحاول مرة أخرى." });
+    const mapped = mapGeminiError(err);
+    res.status(mapped.status).json({ error: mapped.message });
   }
 });
 
@@ -822,8 +840,12 @@ app.post("/api/ai/chat-stream", rateLimit(20, 60_000), async (req: Request, res:
   res.flushHeaders?.();
 
   let closed = false;
-  req.on("close", () => {
-    closed = true;
+  // In Node.js 18+/22+, req.on("close") fires immediately after express.json() reads the body.
+  // Listen on res.on("close") and check !res.writableEnded to detect actual client disconnect.
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      closed = true;
+    }
   });
 
   const writeEvent = (payload: Record<string, unknown>) => {
@@ -850,14 +872,8 @@ app.post("/api/ai/chat-stream", rateLimit(20, 60_000), async (req: Request, res:
     }
     writeEvent({ type: "done" });
   } catch (err) {
-    const status = (err as { status?: number })?.status;
-    const message =
-      status === 429
-        ? "تم الوصول لحد الاستخدام المؤقت. حاول مجدداً بعد لحظات."
-        : status === 403 || status === 401
-          ? "تعذر التحقق من إعدادات خدمة الذكاء الاصطناعي في الخادم."
-          : "حدث خطأ أثناء بث الإجابة من المساعد الذكي.";
-    writeEvent({ type: "error", error: message });
+    const mapped = mapGeminiError(err);
+    writeEvent({ type: "error", error: mapped.message });
   } finally {
     if (!res.writableEnded) res.end();
   }
