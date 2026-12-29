@@ -1,21 +1,27 @@
 import { useMemo, useState } from "react";
-import { Check, RotateCcw, ShieldAlert } from "lucide-react";
-import { ACCOUNT_CHECKLIST_ITEMS, EMERGENCY_STEPS } from "../data/content";
+import { Check, RotateCcw, ShieldAlert, Smartphone } from "lucide-react";
+import {
+  ACCOUNT_CHECKLIST_ITEMS,
+  APP_SECURITY_GUIDES,
+  EMERGENCY_STEPS,
+} from "../data/content";
 import { loadChecklistState, saveChecklistState } from "../utils/storage";
 import type { ToolId } from "../types/app";
 
 interface AccountProtectionHubProps {
   onOpenTool: (tool: ToolId) => void;
+  externalCompletedIds?: string[];
+  onToggleExternal?: (id: string) => void;
 }
 
 const CATEGORIES = [
   { id: "all", label: "الكل" },
+  { id: "mfa", label: "المصادقة وواتساب" },
   { id: "passwords", label: "كلمات المرور" },
-  { id: "mfa", label: "المصادقة الثنائية" },
+  { id: "social", label: "التطبيقات والمجموعات" },
   { id: "email", label: "البريد والتصيد" },
-  { id: "network", label: "الشبكات والواي فاي" },
+  { id: "network", label: "الشبكات وIP" },
   { id: "devices", label: "الأجهزة والنسخ" },
-  { id: "social", label: "التواصل والبنوك" },
 ] as const;
 
 const PRIORITY_TEXT: Record<"essential" | "recommended" | "advanced", string> = {
@@ -24,12 +30,35 @@ const PRIORITY_TEXT: Record<"essential" | "recommended" | "advanced", string> = 
   advanced: "متقدم",
 };
 
-export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) {
-  const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => loadChecklistState());
+export function AccountProtectionHub({
+  onOpenTool,
+  externalCompletedIds,
+  onToggleExternal,
+}: AccountProtectionHubProps) {
+  const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>(() =>
+    loadChecklistState(),
+  );
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [activeAppId, setActiveAppId] = useState<string>(APP_SECURITY_GUIDES[0].id);
+
+  const activeAppGuide = useMemo(
+    () => APP_SECURITY_GUIDES.find((g) => g.id === activeAppId) || APP_SECURITY_GUIDES[0],
+    [activeAppId],
+  );
+
+  const checkedMap = useMemo(() => {
+    if (!externalCompletedIds) return localCheckedMap;
+    const map: Record<string, boolean> = {};
+    for (const id of externalCompletedIds) map[id] = true;
+    return map;
+  }, [externalCompletedIds, localCheckedMap]);
 
   const toggleItem = (id: string) => {
-    setCheckedMap((prev) => {
+    if (onToggleExternal) {
+      onToggleExternal(id);
+      return;
+    }
+    setLocalCheckedMap((prev) => {
       const next = { ...prev, [id]: !prev[id] };
       saveChecklistState(next);
       return next;
@@ -37,7 +66,13 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
   };
 
   const resetAll = () => {
-    setCheckedMap({});
+    if (onToggleExternal) {
+      for (const id of externalCompletedIds || []) {
+        onToggleExternal(id);
+      }
+      return;
+    }
+    setLocalCheckedMap({});
     saveChecklistState({});
   };
 
@@ -57,18 +92,18 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
   }, [categoryFilter]);
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-14">
       {/* Header & Progress */}
       <div className="border-b border-slate-200 dark:border-slate-800 pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            دليل عملي تفاعلي · يُحفظ تقدمك تلقائياً في المتصفح
+            حماية شاملة · واتساب · تيليجرام · فيسبوك · إنستجرام · Gmail · البنوك · GitHub
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-            حماية الحسابات والخصوصية الرقمية
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            مركز حماية الحسابات والتطبيقات
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            طبّق هذه القائمة خطوة بخطوة لتأمين بريدك الإلكتروني وحساباتك المالية ومنصات التواصل وأجهزتك الشخصية ضد الاختراق والتصيد.
+            إعدادات دقيقة خطوة بخطوة لتأمين واتساب وبقية حساباتك اليومية، مع قائمة فحص تفاعلية وخطة طوارئ فورية عند الاشتباه في اختراق.
           </p>
         </div>
 
@@ -96,10 +131,72 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
         </div>
       </div>
 
-      {/* Progress Bar & Quick Links */}
-      <div className="space-y-4">
+      {/* App-by-App Security Guides (WhatsApp, Telegram, Meta, Google, Banking, TikTok, GitHub) */}
+      <div className="space-y-6">
+        <div className="flex items-center gap-2.5">
+          <Smartphone className="w-5 h-5 text-blue-700 dark:text-sky-400 shrink-0" />
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+            دليل تأمين واتساب وأشهر التطبيقات
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {APP_SECURITY_GUIDES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setActiveAppId(g.id)}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeAppId === g.id
+                  ? "bg-slate-900 text-white border-slate-900 dark:bg-sky-600 dark:border-sky-600"
+                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+              }`}
+            >
+              {g.shortName}
+            </button>
+          ))}
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-4 space-y-1.5">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">{activeAppGuide.name}</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {activeAppGuide.threatSummary}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {activeAppGuide.settingsSteps.map((s, idx) => (
+              <div
+                key={idx}
+                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 space-y-1.5"
+              >
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {idx + 1}. {s.title}
+                </p>
+                <p className="text-xs font-medium text-blue-700 dark:text-sky-400">{s.path}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{s.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-300">
+              أشهر حيل الاحتيال على {activeAppGuide.shortName} (احذر منها!)
+            </h4>
+            <ul className="list-disc pr-5 space-y-1.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              {activeAppGuide.commonScams.map((scam, i) => (
+                <li key={i}>{scam}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Progress Bar & Quick Tools Links */}
+      <div className="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-10">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold text-slate-900 dark:text-white">نسبة الإنجاز</span>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">قائمة الفحص التفاعلية الشاملة</h2>
           <span className="font-bold tabular-nums text-blue-700 dark:text-sky-400">{progressPct}%</span>
         </div>
         <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -111,6 +208,14 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
         <div className="flex flex-wrap gap-3 pt-1 text-xs">
           <button
             type="button"
+            onClick={() => onOpenTool("url")}
+            className="text-blue-700 dark:text-sky-400 hover:underline font-medium cursor-pointer"
+          >
+            افحص وتتبع أي رابط مشبوه ←
+          </button>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <button
+            type="button"
             onClick={() => onOpenTool("password")}
             className="text-blue-700 dark:text-sky-400 hover:underline font-medium cursor-pointer"
           >
@@ -119,18 +224,10 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
           <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
           <button
             type="button"
-            onClick={() => onOpenTool("generator")}
-            className="text-blue-700 dark:text-sky-400 hover:underline font-medium cursor-pointer"
-          >
-            ولّد كلمة مرور جديدة قوية ←
-          </button>
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
-          <button
-            type="button"
             onClick={() => onOpenTool("phishing")}
             className="text-blue-700 dark:text-sky-400 hover:underline font-medium cursor-pointer"
           >
-            تحقق من رسالة مشبوهة ←
+            حلّل رسالة واتساب مشبوهة ←
           </button>
         </div>
       </div>
@@ -188,7 +285,9 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
                 >
                   {item.title}
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{item.description}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {item.description}
+                </p>
               </div>
             </button>
           );
@@ -201,7 +300,7 @@ export function AccountProtectionHub({ onOpenTool }: AccountProtectionHubProps) 
           <ShieldAlert className="w-6 h-6 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              ماذا تفعل فوراً إذا اشتبهت في اختراق أحد حساباتك؟
+              ماذا تفعل فوراً إذا اشتبهت في اختراق حسابك؟
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
               اتّبع هذه الخطوات بالترتيب لاستعادة السيطرة وتقليل أي ضرر محتمل خلال الدقائق الأولى.

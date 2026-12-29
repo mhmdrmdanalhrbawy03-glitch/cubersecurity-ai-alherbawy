@@ -1,4 +1,4 @@
-export type SectionId = "home" | "tools" | "assistant" | "accounts" | "learn";
+export type SectionId = "home" | "languages" | "web" | "tools" | "assistant" | "accounts" | "learn";
 
 export type ToolId =
   | "password"
@@ -10,7 +10,11 @@ export type ToolId =
   | "jwt-crypto"
   | "phishing"
   | "prompt"
+  | "configs"
+  | "subnet"
   | "history";
+
+export type AssistantMode = "tutor" | "web-builder" | "debugger" | "ai-mentor" | "security";
 
 export type RiskLevel = "safe" | "low" | "medium" | "high" | "critical";
 
@@ -86,4 +90,20 @@ export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   timestamp: string;
+}
+
+export interface SavedConversation {
+  id: string;
+  title: string;
+  mode: AssistantMode;
+  preview: string;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+export interface UserProgress {
+  displayName: string;
+  completedLessonIds: string[];
+  completedChecklistIds: string[];
+  completedLanguageIds: string[];
 }

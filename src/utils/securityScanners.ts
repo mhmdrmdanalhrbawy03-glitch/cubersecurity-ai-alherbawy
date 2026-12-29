@@ -949,3 +949,145 @@ export function analyzePromptSecurity(promptText: string): PromptScanResult {
 
   return { riskLevel, score: finalScore, findings };
 }
+
+// ---------- Tracking Parameter URL Cleaner ----------
+const TRACKING_PARAM_PATTERNS = [
+  /^utm_/i,
+  /^fbclid$/i,
+  /^gclid$/i,
+  /^dclid$/i,
+  /^msclkid$/i,
+  /^twclid$/i,
+  /^ttclid$/i,
+  /^igsh$/i,
+  /^igshid$/i,
+  /^si$/i,
+  /^mc_cid$/i,
+  /^mc_eid$/i,
+  /^ref$/i,
+  /^ref_src$/i,
+  /^spm$/i,
+  /^_hsenc$/i,
+  /^_hsmi$/i,
+];
+
+export function cleanTrackingUrl(rawInput: string): {
+  valid: boolean;
+  cleanUrl: string;
+  removedParams: string[];
+  error?: string;
+} {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return { valid: false, cleanUrl: "", removedParams: [] };
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return { valid: false, cleanUrl: "", removedParams: [], error: "يدعم التنظيف روابط HTTP/HTTPS فقط." };
+    }
+    const removed: string[] = [];
+    const keys = Array.from(parsed.searchParams.keys());
+    for (const key of keys) {
+      if (TRACKING_PARAM_PATTERNS.some((p) => p.test(key))) {
+        removed.push(key);
+        parsed.searchParams.delete(key);
+      }
+    }
+    return { valid: true, cleanUrl: parsed.toString(), removedParams: removed };
+  } catch {
+    return { valid: false, cleanUrl: "", removedParams: [], error: "صيغة الرابط غير صالحة." };
+  }
+}
+
+// ---------- IPv4 CIDR / Subnet Calculator ----------
+export interface SubnetResult {
+  valid: boolean;
+  error?: string;
+  ip: string;
+  prefix: number;
+  networkAddress: string;
+  broadcastAddress: string;
+  subnetMask: string;
+  wildcardMask: string;
+  firstHost: string;
+  lastHost: string;
+  totalAddresses: number;
+  usableHosts: number;
+  scopeLabel: string;
+}
+
+function ipToInt(ip: string): number {
+  const parts = ip.split(".").map(Number);
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+}
+
+function intToIp(num: number): string {
+  return [(num >>> 24) & 255, (num >>> 16) & 255, (num >>> 8) & 255, num & 255].join(".");
+}
+
+export function calculateIpv4Subnet(cidrInput: string): SubnetResult {
+  const empty: SubnetResult = {
+    valid: false,
+    ip: "",
+    prefix: 24,
+    networkAddress: "",
+    broadcastAddress: "",
+    subnetMask: "",
+    wildcardMask: "",
+    firstHost: "",
+    lastHost: "",
+    totalAddresses: 0,
+    usableHosts: 0,
+    scopeLabel: "",
+  };
+
+  const trimmed = cidrInput.trim();
+  const match = trimmed.match(/^(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?$/);
+  if (!match) {
+    return { ...empty, error: "أدخل عنوان IPv4 بصيغة مثل 192.168.1.10/24" };
+  }
+
+  const ip = match[1];
+  const prefix = match[2] !== undefined ? Number(match[2]) : 24;
+  const octets = ip.split(".").map(Number);
+  if (octets.some((o) => o < 0 || o > 255) || prefix < 0 || prefix > 32) {
+    return { ...empty, error: "قيم الـ IP أو قناع الشبكة (/0 إلى /32) خارج النطاق الصحيح." };
+  }
+
+  const ipNum = ipToInt(ip);
+  const maskNum = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  const wildcardNum = (~maskNum) >>> 0;
+  const networkNum = (ipNum & maskNum) >>> 0;
+  const broadcastNum = (networkNum | wildcardNum) >>> 0;
+  const totalAddresses = Math.pow(2, 32 - prefix);
+  const usableHosts = prefix === 32 ? 1 : prefix === 31 ? 2 : Math.max(0, totalAddresses - 2);
+  const firstHost = prefix >= 31 ? intToIp(networkNum) : intToIp((networkNum + 1) >>> 0);
+  const lastHost = prefix >= 31 ? intToIp(broadcastNum) : intToIp((broadcastNum - 1) >>> 0);
+
+  const [a, b] = octets;
+  let scopeLabel = "عنوان عام (Public IP)";
+  if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
+    scopeLabel = "شبكة داخلية خاصة (Private RFC 1918)";
+  } else if (a === 127) {
+    scopeLabel = "عنوان محلي داخلي (Loopback)";
+  } else if (a === 169 && b === 254) {
+    scopeLabel = "عنوان رابط محلي (Link-Local)";
+  } else if (a >= 224 && a <= 239) {
+    scopeLabel = "بث متعدد (Multicast)";
+  }
+
+  return {
+    valid: true,
+    ip,
+    prefix,
+    networkAddress: intToIp(networkNum),
+    broadcastAddress: intToIp(broadcastNum),
+    subnetMask: intToIp(maskNum),
+    wildcardMask: intToIp(wildcardNum),
+    firstHost,
+    lastHost,
+    totalAddresses,
+    usableHosts,
+    scopeLabel,
+  };
+}

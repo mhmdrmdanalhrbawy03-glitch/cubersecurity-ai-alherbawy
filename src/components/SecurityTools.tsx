@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Copy,
   FileCode2,
+  FileCog,
   Globe,
   History,
   KeyRound,
@@ -12,6 +13,7 @@ import {
   Loader2,
   Lock,
   MailWarning,
+  Network,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -31,6 +33,8 @@ import {
   analyzePasswordStrength,
   analyzePhishingMessage,
   analyzePromptSecurity,
+  calculateIpv4Subnet,
+  cleanTrackingUrl,
   decodeBase64Utf8,
   detectSecrets,
   encodeBase64Utf8,
@@ -67,6 +71,8 @@ const TOOL_LIST: Array<{ id: ToolId; label: string; group: string; icon: typeof 
   { id: "jwt-crypto", label: "فاحص JWT والتشفير", group: "البرمجة", icon: ShieldCheck },
   { id: "phishing", label: "فاحص رسائل التصيد", group: "الحماية", icon: MailWarning },
   { id: "prompt", label: "أمان أوامر AI", group: "الذكاء الاصطناعي", icon: Sparkles },
+  { id: "configs", label: "مولد إعدادات الأمان", group: "البرمجة", icon: FileCog },
+  { id: "subnet", label: "حاسبة الشبكات CIDR", group: "الشبكات", icon: Network },
   { id: "history", label: "سجل الفحوصات المحلي", group: "السجل", icon: History },
 ];
 
@@ -166,8 +172,35 @@ export function SecurityTools({
   const [headerError, setHeaderError] = useState<string | null>(null);
   const [headerResult, setHeaderResult] = useState<UrlHeadersScanResponse | null>(null);
 
-  // 4. URL phishing inspector state
+  // 4. URL phishing inspector state + Redirect Tracer + Cleaner + Batch
+  const [urlTab, setUrlTab] = useState<"single" | "clean" | "batch">("single");
   const [urlInput, setUrlInput] = useState("");
+  const [cleanUrlInput, setCleanUrlInput] = useState("");
+  const [batchUrlsInput, setBatchUrlsInput] = useState("");
+  const [expandLoading, setExpandLoading] = useState(false);
+  const [expandError, setExpandError] = useState<string | null>(null);
+  const [expandResult, setExpandResult] = useState<{
+    initialUrl: string;
+    finalUrl: string;
+    finalHostname: string;
+    isHttps: boolean;
+    totalHops: number;
+    domainChanged: boolean;
+    chain: Array<{ hop: number; url: string; status: number }>;
+  } | null>(null);
+
+  // 10. Security config generator state
+  const [configKind, setConfigKind] = useState<"csp" | "nginx" | "express" | "gitignore" | "env">("csp");
+  const [cspOpts, setCspOpts] = useState({
+    allowGoogleFonts: true,
+    allowImagesHttps: true,
+    allowApiSelf: true,
+    denyFrames: true,
+    upgradeInsecure: true,
+  });
+
+  // 11. IPv4 Subnet calculator state
+  const [cidrInput, setCidrInput] = useState("192.168.1.10/24");
 
   // 5. Code audit state
   const [codeInput, setCodeInput] = useState(SAMPLE_VULNERABLE_CODE);
@@ -934,76 +967,285 @@ export function SecurityTools({
             </div>
           )}
 
-          {/* 4. URL PHISHING INSPECTOR */}
+          {/* 4. URL LAB: PHISHING INSPECTOR + REDIRECT TRACER + CLEANER + BATCH */}
           {activeTool === "url" && (
             <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">
-                  ألصق الرابط المشبوه لتحليله قبل فتحه
-                </label>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    placeholder="https://login.paypa1-security.xyz/verify?utm_source=sms"
-                    className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-sm focus:border-blue-600 focus:outline-none"
-                  />
+              <div className="flex flex-wrap gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+                {(
+                  [
+                    ["single", "فحص وتتبع الوجهة"],
+                    ["clean", "تنظيف روابط التتبع"],
+                    ["batch", "فحص عدة روابط"],
+                  ] as const
+                ).map(([id, label]) => (
                   <button
+                    key={id}
                     type="button"
-                    onClick={() => setUrlInput("http://login.paypa1-verify.xyz/account/confirm?fbclid=123")}
-                    className="px-4 py-2.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => setUrlTab(id)}
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      urlTab === id
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-400"
+                    }`}
                   >
-                    تجربة مثال تصيد
+                    {label}
                   </button>
-                </div>
+                ))}
               </div>
 
-              {urlInput.trim() ? (
-                <div className="space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 dark:border-slate-800 py-4">
-                    <div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">النطاق الأساسي</p>
-                      <p className="text-base font-mono font-bold text-slate-900 dark:text-white mt-0.5" dir="ltr">
-                        {urlResult.hostname || "غير صالح"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">مؤشر الخطورة</p>
-                        <p className={`text-lg font-bold tabular-nums ${riskTextClass(urlResult.riskLevel)}`}>
-                          {urlResult.score} / 100
-                        </p>
-                      </div>
-                      <SeverityLabel level={urlResult.riskLevel} />
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    {urlResult.findings.map((f, idx) => (
-                      <div
-                        key={idx}
-                        className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60"
+              {urlTab === "single" && (
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">
+                      ألصق الرابط المشبوه أو المختصر لفحصه وتتبع وجهته الحقيقية بأمان
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={urlInput}
+                        onChange={(e) => {
+                          setUrlInput(e.target.value);
+                          setExpandResult(null);
+                          setExpandError(null);
+                        }}
+                        placeholder="https://bit.ly/... أو https://login.paypa1-security.xyz"
+                        className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-sm focus:border-blue-600 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={expandLoading || !urlInput.trim()}
+                        onClick={async () => {
+                          setExpandLoading(true);
+                          setExpandError(null);
+                          setExpandResult(null);
+                          try {
+                            const res = await fetch("/api/scan/url-expand", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ url: urlInput.trim() }),
+                            });
+                            const data = await res.json();
+                            if (!res.ok) {
+                              setExpandError(data.error || "تعذر تتبع الرابط.");
+                              return;
+                            }
+                            setExpandResult(data);
+                            onRecordScan({
+                              toolId: "url",
+                              toolName: "تتبع وفحص رابط",
+                              summary: `${data.finalHostname} (${data.totalHops} قفزات)`,
+                              riskLevel: data.domainChanged ? "medium" : data.isHttps ? "safe" : "high",
+                            });
+                          } catch {
+                            setExpandError("تعذر الاتصال بالخادم لتتبع التحويلات.");
+                          } finally {
+                            setExpandLoading(false);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{f.title}</p>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">{f.detail}</p>
-                      </div>
-                    ))}
+                        {expandLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+                        <span>تتبع الوجهة الحقيقية</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUrlInput("http://login.paypa1-verify.xyz/account/confirm?fbclid=123");
+                          setExpandResult(null);
+                          setExpandError(null);
+                        }}
+                        className="px-4 py-2.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        مثال تصيد
+                      </button>
+                    </div>
                   </div>
 
-                  {urlResult.trackingParams.length > 0 && (
-                    <div className="text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 pt-4">
-                      معاملات تتبع مكتشفة:{" "}
-                      <span className="font-mono" dir="ltr">
-                        {urlResult.trackingParams.join(" · ")}
-                      </span>
+                  {expandError && (
+                    <div className="p-4 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-300">
+                      {expandError}
+                    </div>
+                  )}
+
+                  {expandResult && (
+                    <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">سلسلة التحويلات الآمنة</p>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {expandResult.domainChanged ? "تغيّر النطاق أثناء التحويل" : "نفس النطاق"} ·{" "}
+                          {expandResult.isHttps ? "HTTPS مشفر" : "HTTP غير مشفر"}
+                        </span>
+                      </div>
+                      <ol className="space-y-2 text-xs font-mono" dir="ltr">
+                        {expandResult.chain.map((step) => (
+                          <li
+                            key={step.hop}
+                            className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                          >
+                            <span className="truncate text-slate-800 dark:text-slate-200">
+                              {step.hop}. {step.url}
+                            </span>
+                            <span className="text-blue-700 dark:text-sky-400 font-semibold shrink-0 tabular-nums">
+                              HTTP {step.status}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {urlInput.trim() ? (
+                    <div className="space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 dark:border-slate-800 py-4">
+                        <div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">النطاق الأساسي</p>
+                          <p className="text-base font-mono font-bold text-slate-900 dark:text-white mt-0.5" dir="ltr">
+                            {urlResult.hostname || "غير صالح"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">مؤشر الخطورة</p>
+                            <p className={`text-lg font-bold tabular-nums ${riskTextClass(urlResult.riskLevel)}`}>
+                              {urlResult.score} / 100
+                            </p>
+                          </div>
+                          <SeverityLabel level={urlResult.riskLevel} />
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        {urlResult.findings.map((f, idx) => (
+                          <div
+                            key={idx}
+                            className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60"
+                          >
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{f.title}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">{f.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-500 dark:text-slate-400">
+                      ألصق أي رابط لاكتشاف الانتحال البصري، النطاقات الفرعية المضللة، أو تتبع الروابط المختصرة دون فتحها في متصفحك.
                     </div>
                   )}
                 </div>
-              ) : (
-                <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-500 dark:text-slate-400">
-                  ألصق أي رابط لاكتشاف الانتحال البصري، النطاقات الفرعية المضللة، امتدادات التصيد، وغياب HTTPS.
+              )}
+
+              {urlTab === "clean" && (
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">
+                      ألصق رابطاً لحذف معاملات التتبع (UTM, fbclid, gclid, igsh, si...)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={cleanUrlInput}
+                        onChange={(e) => setCleanUrlInput(e.target.value)}
+                        placeholder="https://example.com/article?utm_source=whatsapp&fbclid=IwAR123&igsh=xyz"
+                        className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-sm focus:border-blue-600 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCleanUrlInput("https://example.com/post?id=42&utm_source=whatsapp&fbclid=IwAR999&si=abc123")
+                        }
+                        className="px-4 py-2.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        تجربة مثال
+                      </button>
+                    </div>
+                  </div>
+
+                  {cleanUrlInput.trim() && (() => {
+                    const cleaned = cleanTrackingUrl(cleanUrlInput);
+                    if (!cleaned.valid) {
+                      return (
+                        <p className="text-sm text-red-600 dark:text-red-400">
+                          {cleaned.error || "رابط غير صالح."}
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="space-y-4">
+                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                              الرابط النظيف جاهز للمشاركة
+                            </span>
+                            <CopyButton text={cleaned.cleanUrl} />
+                          </div>
+                          <p className="font-mono text-xs break-all text-slate-900 dark:text-white" dir="ltr">
+                            {cleaned.cleanUrl}
+                          </p>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {cleaned.removedParams.length > 0
+                            ? `تم حذف ${cleaned.removedParams.length} معامل تتبع: ${cleaned.removedParams.join(" · ")}`
+                            : "لم يحتوي الرابط على معاملات تتبع معروفة."}
+                        </p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {urlTab === "batch" && (
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">
+                      ألصق حتى 20 رابطاً (رابط في كل سطر) للفحص السريع وترتيب الأخطر أولاً
+                    </label>
+                    <textarea
+                      dir="ltr"
+                      rows={5}
+                      value={batchUrlsInput}
+                      onChange={(e) => setBatchUrlsInput(e.target.value)}
+                      placeholder={"https://github.com\nhttp://login.paypa1.xyz/verify\nhttps://bit.ly/3example"}
+                      className="w-full p-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs focus:border-blue-600 focus:outline-none"
+                    />
+                  </div>
+                  {batchUrlsInput.trim() && (() => {
+                    const lines = batchUrlsInput
+                      .split(/\r?\n/)
+                      .map((l) => l.trim())
+                      .filter(Boolean)
+                      .slice(0, 20);
+                    const results = lines
+                      .map((line) => ({ raw: line, res: inspectUrlPhishing(line) }))
+                      .sort((a, b) => b.res.score - a.res.score);
+                    return (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                              <th className="py-2 px-2 text-right font-medium">الرابط</th>
+                              <th className="py-2 px-2 text-right font-medium">النتيجة</th>
+                              <th className="py-2 px-2 text-right font-medium">التقييم</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            {results.map((row, idx) => (
+                              <tr key={idx}>
+                                <td className="py-3 px-2 font-mono max-w-[340px] truncate" dir="ltr">
+                                  {row.raw}
+                                </td>
+                                <td className="py-3 px-2 font-bold tabular-nums">{row.res.score}/100</td>
+                                <td className="py-3 px-2 whitespace-nowrap">
+                                  <SeverityLabel level={row.res.riskLevel} />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -1499,7 +1741,182 @@ export function SecurityTools({
             </div>
           )}
 
-          {/* 10. LOCAL SCAN HISTORY */}
+          {/* 10. SECURITY CONFIG GENERATOR */}
+          {activeTool === "configs" && (() => {
+            const cspDirectives = [
+              "default-src 'self'",
+              cspOpts.allowGoogleFonts
+                ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
+                : "style-src 'self'",
+              cspOpts.allowGoogleFonts ? "font-src 'self' https://fonts.gstatic.com" : "font-src 'self'",
+              cspOpts.allowImagesHttps ? "img-src 'self' data: https:" : "img-src 'self' data:",
+              cspOpts.allowApiSelf ? "connect-src 'self'" : "connect-src 'none'",
+              "script-src 'self'",
+              "object-src 'none'",
+              "base-uri 'self'",
+              cspOpts.denyFrames ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
+              ...(cspOpts.upgradeInsecure ? ["upgrade-insecure-requests"] : []),
+            ];
+            const snippets: Record<typeof configKind, { title: string; code: string }> = {
+              csp: {
+                title: "ترويسة Content-Security-Policy (CSP)",
+                code: `Content-Security-Policy: ${cspDirectives.join("; ")};`,
+              },
+              nginx: {
+                title: "إعدادات الأمان الأساسية لخادم Nginx",
+                code: `server_tokens off;\nadd_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;\nadd_header X-Content-Type-Options "nosniff" always;\nadd_header X-Frame-Options "SAMEORIGIN" always;\nadd_header Referrer-Policy "strict-origin-when-cross-origin" always;\nadd_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;`,
+              },
+              express: {
+                title: "Middleware حماية أساسي لـ Node.js / Express",
+                code: `app.disable("x-powered-by");\napp.use((req, res, next) => {\n  res.setHeader("X-Content-Type-Options", "nosniff");\n  res.setHeader("X-Frame-Options", "DENY");\n  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");\n  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");\n  next();\n});\napp.use(express.json({ limit: "256kb" }));`,
+              },
+              gitignore: {
+                title: "ملف .gitignore لمنع تسريب الأسرار والمفاتيح",
+                code: `node_modules/\ndist/\nbuild/\n.env\n.env.local\n.env.*.local\n*.pem\n*.key\n*.p12\nsecrets.json\n.DS_Store`,
+              },
+              env: {
+                title: "قالب .env.example آمن للمستودعات",
+                code: `# انسخ هذا الملف إلى .env ولا ترفع الملف الحقيقي على Git\nPORT=3000\nDATABASE_URL=\nSESSION_SECRET=\nAPI_KEY=`,
+              },
+            };
+            const current = snippets[configKind];
+            return (
+              <div className="space-y-6">
+                <div className="flex flex-wrap gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+                  {(
+                    [
+                      ["csp", "باني CSP"],
+                      ["nginx", "Nginx"],
+                      ["express", "Express.js"],
+                      ["gitignore", ".gitignore"],
+                      ["env", ".env.example"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setConfigKind(id)}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                        configKind === id
+                          ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                          : "text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {configKind === "csp" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    {(
+                      [
+                        ["allowGoogleFonts", "السماح بخطوط Google"],
+                        ["allowImagesHttps", "السماح بصور HTTPS"],
+                        ["allowApiSelf", "تقييد الاتصال بنفس النطاق"],
+                        ["denyFrames", "منع تضمين الموقع (iframe)"],
+                        ["upgradeInsecure", "ترقية HTTP إلى HTTPS"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label
+                        key={key}
+                        className="flex items-center gap-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={cspOpts[key]}
+                          onChange={(e) => setCspOpts((p) => ({ ...p, [key]: e.target.checked }))}
+                          className="accent-blue-700 w-4 h-4"
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950 text-slate-100">
+                  <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800 text-xs">
+                    <span className="text-slate-300">{current.title}</span>
+                    <CopyButton text={current.code} />
+                  </div>
+                  <pre dir="ltr" className="p-4 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">
+                    <code>{current.code}</code>
+                  </pre>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 11. IPV4 CIDR / SUBNET CALCULATOR */}
+          {activeTool === "subnet" && (() => {
+            const res = calculateIpv4Subnet(cidrInput);
+            return (
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-2">
+                    أدخل عنوان الشبكة بصيغة CIDR لتحليل النطاق وتحديد ما إذا كان عاماً أم داخلياً
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={cidrInput}
+                      onChange={(e) => setCidrInput(e.target.value)}
+                      placeholder="192.168.1.10/24"
+                      className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-sm focus:border-blue-600 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {["10.0.0.0/8", "172.16.5.1/20", "192.168.1.0/24"].map((ex) => (
+                        <button
+                          key={ex}
+                          type="button"
+                          onClick={() => setCidrInput(ex)}
+                          className="px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          {ex}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {!res.valid ? (
+                  <p className="text-sm text-red-600 dark:text-red-400">{res.error}</p>
+                ) : (
+                  <div className="space-y-4">
+                    <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">
+                      نوع النطاق: {res.scopeLabel}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {[
+                        ["عنوان الشبكة (Network)", res.networkAddress],
+                        ["عنوان البث (Broadcast)", res.broadcastAddress],
+                        ["قناع الشبكة (Subnet Mask)", res.subnetMask],
+                        ["أول مضيف صالح (First Host)", res.firstHost],
+                        ["آخر مضيف صالح (Last Host)", res.lastHost],
+                        ["عدد الأجهزة القابلة للاستخدام", res.usableHosts.toLocaleString("en-US")],
+                        ["إجمالي العناوين", res.totalAddresses.toLocaleString("en-US")],
+                        ["Wildcard Mask", res.wildcardMask],
+                        ["طول البادئة (Prefix)", `/${res.prefix}`],
+                      ].map(([label, val]) => (
+                        <div
+                          key={String(label)}
+                          className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                        >
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+                          <p className="text-base font-mono font-bold text-slate-900 dark:text-white mt-1 tabular-nums" dir="ltr">
+                            {val}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* 12. LOCAL SCAN HISTORY */}
           {activeTool === "history" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">

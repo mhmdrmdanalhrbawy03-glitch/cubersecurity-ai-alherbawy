@@ -389,6 +389,98 @@ app.post("/api/scan/url-headers", rateLimit(20, 60_000), async (req: Request, re
   }
 });
 
+// Safe redirect chain tracer for shortened / suspicious URLs (SSRF-hardened at every hop)
+app.post("/api/scan/url-expand", rateLimit(20, 60_000), async (req: Request, res: Response) => {
+  const rawUrl = typeof req.body?.url === "string" ? req.body.url : "";
+  const initialTarget = normalizeAndValidateTargetUrl(rawUrl);
+
+  if (!initialTarget) {
+    res.status(400).json({
+      error: "يرجى إدخال رابط عام صالح يبدأ بـ http:// أو https:// (العناوين الداخلية غير مسموحة).",
+    });
+    return;
+  }
+
+  const chain: Array<{ hop: number; url: string; status: number }> = [];
+  let currentUrl = initialTarget;
+
+  try {
+    for (let hop = 1; hop <= 5; hop++) {
+      await assertPublicDnsResolution(currentUrl);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      try {
+        let response: globalThis.Response;
+        try {
+          response = await fetch(currentUrl.toString(), {
+            method: "HEAD",
+            redirect: "manual",
+            signal: controller.signal,
+            headers: { "User-Agent": "MadarLinkInspector/1.0" },
+          });
+        } catch {
+          response = await fetch(currentUrl.toString(), {
+            method: "GET",
+            redirect: "manual",
+            signal: controller.signal,
+            headers: { "User-Agent": "MadarLinkInspector/1.0" },
+          });
+        }
+
+        if (response.body) {
+          try {
+            await response.body.cancel();
+          } catch {
+            // ignore
+          }
+        }
+
+        chain.push({ hop, url: currentUrl.toString(), status: response.status });
+
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          if (!location) break;
+          const nextParsed = new URL(location, currentUrl);
+          const validatedNext = normalizeAndValidateTargetUrl(nextParsed.toString());
+          if (!validatedNext) {
+            res.status(400).json({
+              error: "تم إيقاف التتبع لأن الرابط يحوّل إلى عنوان داخلي أو غير آمن.",
+              chain,
+            });
+            return;
+          }
+          currentUrl = validatedNext;
+          continue;
+        }
+        break;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    const finalEntry = chain[chain.length - 1];
+    res.json({
+      initialUrl: initialTarget.toString(),
+      finalUrl: finalEntry?.url || currentUrl.toString(),
+      finalHostname: new URL(finalEntry?.url || currentUrl.toString()).hostname,
+      isHttps: (finalEntry?.url || currentUrl.toString()).startsWith("https://"),
+      totalHops: chain.length,
+      domainChanged:
+        initialTarget.hostname.toLowerCase() !==
+        new URL(finalEntry?.url || currentUrl.toString()).hostname.toLowerCase(),
+      chain,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    if (message === "PRIVATE_IP_BLOCKED") {
+      res.status(400).json({ error: "تم رفض التتبع لأن النطاق يشير إلى عنوان داخلي أو خاص." });
+      return;
+    }
+    res.status(502).json({ error: "تعذر تتبع الرابط أو انتهت مهلة الاتصال بالخادم." });
+  }
+});
+
 // Real k-anonymity password breach check proxy (receives ONLY 5-char SHA-1 prefix)
 app.post("/api/scan/password-breach", rateLimit(30, 60_000), async (req: Request, res: Response) => {
   const prefix = typeof req.body?.prefix === "string" ? req.body.prefix.trim().toUpperCase() : "";
@@ -443,10 +535,25 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
     return;
   }
 
+  const ASSISTANT_INSTRUCTIONS: Record<string, string> = {
+    tutor:
+      "أنت معلم برمجة محترف في منصة «مدار». تشرح جميع لغات البرمجة (Python, JavaScript, TypeScript, HTML, CSS, SQL, C, C++, C#, Java, PHP, Go, Rust, Kotlin, Swift, Dart, Bash) بأسلوب عربي مبسط ومباشر مع أمثلة كود نظيفة داخل كتل ```language وتمارين تطبيقية صغيرة. تجنّب الحشو واجعل الشرح واضحاً ومنظماً.",
+    "web-builder":
+      "أنت مهندس واجهات ومواقع ويب متكامل في منصة «مدار». تساعد المستخدم في تصميم وبناء مواقع ويب متجاوبة تدعم العربية (RTL) باستخدام HTML5 وCSS3 وJavaScript وReact. قدّم كوداً كاملاً عملياً وقابلاً للنسخ والتجربة المباشرة داخل كتل ```html أو ```css أو ```javascript أو ```tsx، مع شرح خطوات التشغيل والنشر.",
+    debugger:
+      "أنت مهندس تصحيح أخطاء ومراجعة كود في منصة «مدار». عند إرسال أي كود أو خطأ: حدد سبب المشكلة بدقة، اشرح لماذا حدثت بالعربية، ثم قدّم النسخة المصححة النظيفة داخل ```language مع قائمة قصيرة بأفضل الممارسات لمنع تكرار الخطأ.",
+    "ai-mentor":
+      "أنت خبير في الذكاء الاصطناعي وتعلم الآلة وهندسة الأوامر (Prompt Engineering) وRAG وأمن نماذج اللغة (LLM Security) في منصة «مدار». اشرح المفاهيم العملية بأسلوب عربي واضح مع أمثلة تطبيقية وأوامر محسّنة وتنبيهات أمان.",
+    security:
+      "أنت مهندس أمن سيبراني دفاعي وخبير حماية حسابات في منصة «مدار». اشرح طرق تأمين الحسابات والخوادم وتطبيقات الويب واكتشاف التصيد والثغرات الدفاعية فقط. لا تقدم أبداً أي شيفرة هجومية ضارة أو خطوات اختراق غير أخلاقية.",
+  };
+
   if (mode === "chat") {
+    const assistantModeRaw = typeof req.body?.assistantMode === "string" ? req.body.assistantMode : "tutor";
+    const systemInstruction = ASSISTANT_INSTRUCTIONS[assistantModeRaw] || ASSISTANT_INSTRUCTIONS.tutor;
     const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
     const cleanedMessages = rawMessages
-      .slice(-10)
+      .slice(-12)
       .filter(
         (m: unknown): m is { role: "user" | "assistant"; text: string } =>
           typeof m === "object" &&
@@ -481,8 +588,7 @@ app.post("/api/ai/analyze", rateLimit(15, 60_000), async (req: Request, res: Res
       const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
         input: interactionInput,
-        system_instruction:
-          "أنت مهندس برمجيات أول وخبير في الذكاء الاصطناعي والأمن السيبراني الدفاعي في منصة «مدار». أجب دائماً باللغة العربية الواضحة والعملية، واشرح المفاهيم خطوة بخطوة مع أمثلة كود نظيفة عند الحاجة داخل كتل ```language. التزم حصرياً بالجانب الدفاعي والتعليمي والأمن الأخلاقي؛ لا تقدم خطوات استغلال هجومية ضارة أو برمجيات خبيثة. اجعل إجاباتك منظمة ومباشرة دون حشو.",
+        system_instruction: systemInstruction,
         store: false,
       });
 
