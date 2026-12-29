@@ -34,6 +34,7 @@ import {
   loadUserConversations,
   saveUserConversation,
 } from "../lib/firestoreService";
+import { streamAiChat } from "../lib/aiClient";
 import { SafeMarkdown } from "./SafeMarkdown";
 
 interface AiAssistantProps {
@@ -397,78 +398,29 @@ export function AiAssistant({
         .slice(-14)
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch("/api/ai/chat-stream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assistantMode: currentMode,
-          thinkingLevel: depth,
-          messages: apiMessages,
-        }),
+      const result = await streamAiChat({
+        assistantMode: currentMode,
+        thinkingLevel: depth,
+        messages: apiMessages,
         signal: controller.signal,
+        onDelta: (accumulated) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)),
+          );
+        },
       });
 
-      if (!res.ok || !res.body) {
-        const errJson = await res.json().catch(() => ({}));
-        setError(errJson.error || "تعذر الحصول على إجابة حالياً.");
-        setMessages(nextHistory);
-        return;
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let accumulated = "";
-      let receivedError = false;
-
-      const handleChunk = (chunk: string) => {
-        const line = chunk.trim();
-        if (!line.startsWith("data:")) return;
-        try {
-          const payload = JSON.parse(line.slice(5).trim()) as {
-            type: string;
-            text?: string;
-            error?: string;
-          };
-          if (payload.type === "delta" && payload.text) {
-            accumulated += payload.text;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)),
-            );
-          } else if (payload.type === "error" && payload.error) {
-            receivedError = true;
-            setError(payload.error);
-          }
-        } catch {
-          // skip malformed chunk
-        }
-      };
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
-        buffer = events.pop() || "";
-        for (const chunk of events) {
-          handleChunk(chunk);
-        }
-      }
-      if (buffer.trim()) {
-        handleChunk(buffer);
-      }
-
-      if (accumulated.trim()) {
+      if (result.text.trim()) {
         const finalList = [
           ...nextHistory,
-          { id: aiMsgId, role: "assistant" as const, text: accumulated, timestamp: new Date().toISOString() },
+          { id: aiMsgId, role: "assistant" as const, text: result.text, timestamp: new Date().toISOString() },
         ];
         setMessages(finalList);
         await persistThread(finalList, currentMode);
       } else {
         setMessages(nextHistory);
-        if (!receivedError) {
-          setError("لم تصل إجابة من الخادم. تحقّق من إعداد مفتاح Gemini في Settings > Secrets ثم أعد المحاولة.");
+        if (result.error) {
+          setError(result.error);
         }
       }
     } catch (err) {
@@ -727,8 +679,18 @@ export function AiAssistant({
             })}
 
             {error && (
-              <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-300">
-                {error}
+              <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span>{error}</span>
+                {messages.some((m) => m.role === "user") && !loading && (
+                  <button
+                    type="button"
+                    onClick={regenerateLast}
+                    className="w-fit inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>إعادة المحاولة</span>
+                  </button>
+                )}
               </div>
             )}
 

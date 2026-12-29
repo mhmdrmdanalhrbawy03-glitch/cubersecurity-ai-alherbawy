@@ -19,6 +19,7 @@ import {
   Regex,
   ScanSearch,
   ScrollText,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -28,6 +29,7 @@ import {
   TerminalSquare,
 } from "lucide-react";
 import { AuthModal } from "./components/AuthModal";
+import { CommandPalette } from "./components/CommandPalette";
 import { SiteMenuDrawer } from "./components/SiteMenuDrawer";
 import { BRAND_IMAGES, LEARNING_TRACKS, TRACK_IMAGES, type LearningTrack } from "./data/content";
 import { PROGRAMMING_LANGUAGES } from "./data/languages";
@@ -253,6 +255,18 @@ const AI_MODES_HOME: Array<{ mode: AssistantMode; title: string; desc: string; i
 ];
 
 const LOCAL_LANG_KEY = "madar_completed_languages_v1";
+const LOCAL_COURSE36_KEY = "madar_cyber36_completed_v1";
+
+function loadLocalCount(key: string): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function loadLocalCompletedLangs(): string[] {
   try {
@@ -274,6 +288,8 @@ export default function App() {
   const [pendingAiMode, setPendingAiMode] = useState<AssistantMode>("tutor");
   const [incomingIdeCode, setIncomingIdeCode] = useState<{ code: string; lang: string; nonce: number } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [course36DoneCount, setCourse36DoneCount] = useState<number>(() => loadLocalCount(LOCAL_COURSE36_KEY));
   const [hemayaTab, setHemayaTab] = useState<"overview" | "emergency" | "removal" | "threats" | "faq" | "report">("overview");
   const [awarenessTab, setAwarenessTab] = useState<"simulator" | "whatsapp" | "radar">("simulator");
   const [aboutTab, setAboutTab] = useState<"about" | "privacy" | "terms">("about");
@@ -342,6 +358,25 @@ export default function App() {
     }
     saveThemePreference(theme);
   }, [theme]);
+
+  // Global Ctrl+K / Cmd+K quick launcher
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Refresh local Academy 36 progress when returning to Home
+  useEffect(() => {
+    if (section === "home") {
+      setCourse36DoneCount(loadLocalCount(LOCAL_COURSE36_KEY));
+    }
+  }, [section]);
 
   const navigate = (next: SectionId) => {
     setSection(next);
@@ -529,6 +564,17 @@ export default function App() {
                         حماية واتساب والحسابات
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setPaletteOpen(true)}
+                      className="mt-1 w-full max-w-md flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-sky-500 text-xs text-slate-300 transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2 truncate">
+                        <Search className="w-4 h-4 text-sky-400 shrink-0" />
+                        <span className="truncate">ابحث في المنصة: أداة، لغة برمجة، حماية، أو مساعد ذكي...</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400 shrink-0" dir="ltr">Ctrl+K</span>
+                    </button>
                   </div>
 
                   <div className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 min-h-[280px] sm:min-h-[380px]">
@@ -623,6 +669,94 @@ export default function App() {
                   6 وحدات عملية مع المحاكاة التفاعلية ومشاكل واتساب ورادار التهديدات.
                 </p>
               </button>
+            </section>
+
+            {/* Real User Progress Strip */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">تقدّمك الفعلي على المنصة</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {user?.emailVerified ? "متزامن مع حسابك السحابي" : "محفوظ محلياً على جهازك — سجّل دخولك للمزامنة السحابية"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    className="text-xs font-semibold text-blue-700 dark:text-sky-400 hover:underline cursor-pointer"
+                  >
+                    الانتقال السريع (Ctrl+K) ←
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate("academy")}
+                    className="text-right p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-blue-600 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-slate-400">أكاديمية الأمن السيبراني</p>
+                    <p className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {course36DoneCount} / 36
+                    </p>
+                    <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-blue-700 dark:bg-sky-500 transition-all"
+                        style={{ width: `${Math.min(100, Math.round((course36DoneCount / 36) * 100))}%` }}
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate("languages")}
+                    className="text-right p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-blue-600 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-slate-400">لغات البرمجة المكتملة</p>
+                    <p className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {completedLanguages.length} / {PROGRAMMING_LANGUAGES.length}
+                    </p>
+                    <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-blue-700 dark:bg-sky-500 transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.round((completedLanguages.length / PROGRAMMING_LANGUAGES.length) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate("accounts")}
+                    className="text-right p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-blue-600 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-slate-400">قائمة حماية الحسابات</p>
+                    <p className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {completedChecklistIds.length} / 25
+                    </p>
+                    <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all"
+                        style={{ width: `${Math.min(100, Math.round((completedChecklistIds.length / 25) * 100))}%` }}
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openTool("history")}
+                    className="text-right p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-blue-600 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-slate-400">سجل الفحوصات المحفوظة</p>
+                    <p className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {history.length}
+                    </p>
+                    <p className="text-[11px] font-semibold text-blue-700 dark:text-sky-400">عرض السجل ←</p>
+                  </button>
+                </div>
+              </div>
             </section>
 
             {/* All Languages Quick Explorer */}
@@ -1041,6 +1175,29 @@ export default function App() {
           navigate("about");
         }}
         onOpenAuth={() => setAuthModalOpen(true)}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={navigate}
+        onOpenTool={openTool}
+        onOpenLanguage={(langId) => {
+          setInitialLangId(langId);
+          navigate("languages");
+        }}
+        onOpenAiMode={(m) => {
+          setPendingAiMode(m);
+          navigate("assistant");
+        }}
+        onOpenHemayaTab={(t) => {
+          setHemayaTab(t);
+          navigate("hemaya");
+        }}
+        onOpenAwarenessTab={(t) => {
+          setAwarenessTab(t);
+          navigate("awareness");
+        }}
       />
 
       <AuthModal

@@ -36,6 +36,7 @@ import {
   getLanguageFromPath,
   type IdeFile,
 } from "../data/ideTemplates";
+import { streamAiChat } from "../lib/aiClient";
 import { detectSecrets, scanCodeStatic } from "../utils/securityScanners";
 
 interface IncomingCodePayload {
@@ -649,71 +650,22 @@ export function CodeStudio({ incomingCode, onIncomingConsumed, onOpenWebGuide }:
     copilotAbortRef.current = controller;
 
     try {
-      const res = await fetch("/api/ai/chat-stream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assistantMode: "copilot",
-          thinkingLevel: "medium",
-          messages: apiMessages,
-        }),
+      const result = await streamAiChat({
+        assistantMode: "copilot",
+        thinkingLevel: "medium",
+        messages: apiMessages,
         signal: controller.signal,
+        onDelta: (accumulated) => {
+          setCopilotMessages((prev) => prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)));
+        },
       });
 
-      if (!res.ok || !res.body) {
-        const errData = await res.json().catch(() => ({}));
+      if (!result.text.trim() && result.error) {
         setCopilotMessages((prev) =>
-          prev.map((m) => (m.id === aiMsgId ? { ...m, text: errData.error || "تعذر الاتصال بمساعد البرمجة حالياً." } : m)),
+          prev.map((m) => (m.id === aiMsgId ? { ...m, text: result.error || "حدث خطأ." } : m)),
         );
-        return;
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let accumulated = "";
-      let receivedError = false;
-
-      const handleChunk = (chunk: string) => {
-        const line = chunk.trim();
-        if (!line.startsWith("data:")) return;
-        try {
-          const payload = JSON.parse(line.slice(5).trim()) as { type: string; text?: string; error?: string };
-          if (payload.type === "delta" && payload.text) {
-            accumulated += payload.text;
-            setCopilotMessages((prev) => prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulated } : m)));
-          } else if (payload.type === "error" && payload.error) {
-            receivedError = true;
-            setCopilotMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, text: payload.error || "حدث خطأ." } : m)),
-            );
-          }
-        } catch {
-          // ignore malformed chunk
-        }
-      };
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
-        buffer = events.pop() || "";
-        for (const chunk of events) {
-          handleChunk(chunk);
-        }
-      }
-      if (buffer.trim()) {
-        handleChunk(buffer);
-      }
-      if (!accumulated.trim() && !receivedError) {
-        setCopilotMessages((prev) =>
-          prev.map((m) =>
-            m.id === aiMsgId
-              ? { ...m, text: "لم تصل إجابة من الخادم. تحقّق من مفتاح Gemini في Settings > Secrets ثم أعد المحاولة." }
-              : m,
-          ),
-        );
+      } else if (!result.text.trim()) {
+        setCopilotMessages((prev) => prev.filter((m) => m.id !== aiMsgId));
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
