@@ -8,6 +8,7 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { BRAND_IMAGES } from "../data/content";
 import { CYBER_COURSE_MODULES, SCAM_SIMULATOR_SCENARIOS } from "../data/cyberCourse36";
 import { THREAT_RADAR_ITEMS, WHATSAPP_ISSUES } from "../data/protectionContent";
 
@@ -27,6 +28,7 @@ function loadCompletedCourse(): string[] {
 export function Academy36Hub({ onAskAi }: { onAskAi: (question: string) => void }) {
   const [completed, setCompleted] = useState<string[]>(() => loadCompletedCourse());
   const [activeModId, setActiveModId] = useState(CYBER_COURSE_MODULES[0].id);
+  const [bannerFailed, setBannerFailed] = useState(false);
 
   const toggleLesson = (id: string) => {
     setCompleted((prev) => {
@@ -46,24 +48,41 @@ export function Academy36Hub({ onAskAi }: { onAskAi: (question: string) => void 
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">أكاديمية مدار · الدورة الكاملة</p>
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
-            دورة الأمن السيبراني الشاملة (36 درساً)
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            6 وحدات منظمة من الصفر حتى حماية الحسابات والشبكات والبرمجة والاستجابة للحوادث، مع تتبع تقدمك محلياً.
-          </p>
+      <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">أكاديمية مدار · الدورة الكاملة</p>
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
+              دورة الأمن السيبراني الشاملة (36 درساً)
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
+              6 وحدات منظمة من الصفر حتى حماية الحسابات والشبكات والبرمجة والاستجابة للحوادث، مع تتبع تقدمك محلياً.
+            </p>
+          </div>
+          <div className="max-w-sm space-y-1.5">
+            <div className="flex justify-between text-xs font-semibold">
+              <span>تقدمك في الدورة</span>
+              <span className="tabular-nums text-blue-700 dark:text-sky-400">{completed.length} / {totalLessons} ({pct}%)</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full bg-blue-700 dark:bg-sky-500 transition-all duration-300" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
         </div>
-        <div className="w-full lg:w-64 space-y-1.5">
-          <div className="flex justify-between text-xs font-semibold">
-            <span>تقدمك في الدورة</span>
-            <span className="tabular-nums text-blue-700 dark:text-sky-400">{completed.length} / {totalLessons} ({pct}%)</span>
-          </div>
-          <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div className="h-full bg-blue-700 dark:bg-sky-500 transition-all duration-300" style={{ width: `${pct}%` }} />
-          </div>
+        <div className="lg:col-span-5 bg-slate-900 min-h-[190px]">
+          {!bannerFailed ? (
+            <img
+              src={BRAND_IMAGES.academyBanner}
+              alt="مكتب دراسة وتطوير للأمن السيبراني والبرمجة"
+              referrerPolicy="no-referrer"
+              onError={() => setBannerFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-sky-400">
+              <ShieldCheck className="w-12 h-12" />
+            </div>
+          )}
         </div>
       </div>
 

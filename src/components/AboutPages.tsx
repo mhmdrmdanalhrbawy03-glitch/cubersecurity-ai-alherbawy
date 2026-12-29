@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FileText, Info, ShieldCheck } from "lucide-react";
+import { BRAND_IMAGES } from "../data/content";
 
 type AboutTab = "about" | "privacy" | "terms";
 
@@ -9,10 +10,20 @@ export function AboutPages({ initialTab = "about" }: { initialTab?: AboutTab }) 
   return (
     <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-6 space-y-4">
-        <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">عن الموقع</p>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
-          منصة مدار — برعاية وتطوير محمد رمضان الحرباوي
-        </h1>
+        <div className="flex items-center gap-3.5">
+          <img
+            src={BRAND_IMAGES.icon}
+            alt="شعار منصة مدار"
+            referrerPolicy="no-referrer"
+            className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shrink-0"
+          />
+          <div>
+            <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">عن الموقع</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              منصة مدار — برعاية وتطوير محمد رمضان الحرباوي
+            </h1>
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           {(

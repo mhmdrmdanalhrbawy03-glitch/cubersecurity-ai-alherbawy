@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { BRAND_IMAGES } from "../data/content";
 import {
   HEMAYA_FAQS,
   HEMAYA_REMOVAL_TOOLS,
@@ -33,6 +34,7 @@ export function HemayaHub({
 }: HemayaHubProps) {
   const [tab, setTab] = useState<HemayaTab>(initialTab);
   const [activeThreatId, setActiveThreatId] = useState(HEMAYA_THREAT_TYPES[0].id);
+  const [bannerFailed, setBannerFailed] = useState(false);
 
   const activeThreat = HEMAYA_THREAT_TYPES.find((t) => t.id === activeThreatId) || HEMAYA_THREAT_TYPES[0];
 
@@ -104,6 +106,30 @@ export function HemayaHub({
       {/* Tab Content */}
       {tab === "overview" && (
         <div className="space-y-6">
+          <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 aspect-[21/8] min-h-[190px]">
+            {!bannerFailed ? (
+              <img
+                src={BRAND_IMAGES.hemayaBanner}
+                alt="درع الحماية والخصوصية الرقمية"
+                referrerPolicy="no-referrer"
+                onError={() => setBannerFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-300">
+                <ShieldCheck className="w-12 h-12 text-sky-400" />
+              </div>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent flex items-end p-6 sm:p-8">
+              <div className="space-y-1 max-w-xl text-white">
+                <p className="text-xs font-medium text-sky-300">خصوصية كاملة · دعم عملي غير لائم</p>
+                <p className="text-base sm:text-lg font-bold">
+                  كل ما تحتاجه للتصرف بهدوء ومنع انتشار أي محتوى وحماية حساباتك قانونياً.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="p-6 rounded-2xl bg-red-50/80 dark:bg-red-950/25 border border-red-200 dark:border-red-900/60 space-y-3">
               <AlertTriangle className="w-6 h-6 text-red-600" />

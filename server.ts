@@ -62,16 +62,22 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
-// Lazy shared Gemini client
+// Lazy shared Gemini client (reads strictly from server environment variable GEMINI_API_KEY)
 let cachedAi: GoogleGenAI | null = null;
+let cachedApiKey: string | null = null;
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  if (!cachedAi) {
+  if (!apiKey) {
+    cachedAi = null;
+    cachedApiKey = null;
+    return null;
+  }
+  if (!cachedAi || cachedApiKey !== apiKey) {
     cachedAi = new GoogleGenAI({
       apiKey,
       httpOptions: { headers: { "User-Agent": "aistudio-build" } },
     });
+    cachedApiKey = apiKey;
   }
   return cachedAi;
 }

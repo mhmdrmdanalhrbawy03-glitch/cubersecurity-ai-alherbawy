@@ -22,6 +22,13 @@ export interface LearningTrack {
   lessons: Lesson[];
 }
 
+export const BRAND_IMAGES = {
+  icon: "/src/assets/images/madar_app_icon_1798579960618.jpg",
+  hemayaBanner: "/src/assets/images/banner_hemaya_shield_1798579962025.jpg",
+  deviceBanner: "/src/assets/images/banner_device_safety_1798579964428.jpg",
+  academyBanner: "/src/assets/images/banner_academy_cyber_1798579963510.jpg",
+};
+
 export const TRACK_IMAGES = {
   hero: "/src/assets/images/hero_security_lab_1798576630876.jpg",
   programming: "/src/assets/images/track_programming_1798576632789.jpg",

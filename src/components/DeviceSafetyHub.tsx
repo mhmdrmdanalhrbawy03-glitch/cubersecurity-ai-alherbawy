@@ -8,6 +8,7 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
+import { BRAND_IMAGES } from "../data/content";
 import {
   FIND_PHONE_PLATFORMS,
   FORMATA_GUIDE_SECTIONS,
@@ -65,20 +66,38 @@ export function PhoneCodesTool() {
 export function FindPhoneHub() {
   const [selectedPlatform, setSelectedPlatform] = useState<"android" | "samsung" | "iphone">("android");
   const [imeiInput, setImeiInput] = useState("");
+  const [imgFailed, setImgFailed] = useState(false);
   const imeiResult = useMemo(() => (imeiInput.trim() ? validateImeiNumber(imeiInput) : null), [imeiInput]);
 
   const currentPlatform = FIND_PHONE_PLATFORMS.find((p) => p.id === selectedPlatform) || FIND_PHONE_PLATFORMS[0];
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-      <div className="border-b border-slate-200 dark:border-slate-800 pb-6 space-y-2 max-w-3xl">
-        <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">مركز العثور على الهاتف</p>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
-          تتبّع وتأمين الهاتف المفقود أو المسروق
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-          روابط وخطوات رسمية لكل الأجهزة (Android وSamsung وiPhone)، فحص صيغة رقم IMEI، وأكواد الهواتف الآمنة.
-        </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch border-b border-slate-200 dark:border-slate-800 pb-8">
+        <div className="lg:col-span-7 flex flex-col justify-center space-y-3">
+          <p className="text-xs font-semibold text-blue-700 dark:text-sky-400">مركز العثور على الهاتف</p>
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
+            تتبّع وتأمين الهاتف المفقود أو المسروق
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+            روابط وخطوات رسمية لكل الأجهزة (Android وSamsung وiPhone)، فحص صيغة رقم IMEI، وأكواد الهواتف الآمنة.
+          </p>
+        </div>
+        <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[180px]">
+          {!imgFailed ? (
+            <img
+              src={BRAND_IMAGES.deviceBanner}
+              alt="هاتف ذكي وبوصلة دقيقة ومفتاح أمان"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-slate-400">
+              <Smartphone className="w-10 h-10" />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Platform Switcher */}

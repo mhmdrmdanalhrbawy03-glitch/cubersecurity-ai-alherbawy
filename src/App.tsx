@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Lock,
   MailWarning,
   Menu,
+  MessageCircleHeart,
   Moon,
   Regex,
   ScanSearch,
@@ -25,22 +26,10 @@ import {
   Sun,
   Target,
   TerminalSquare,
-  X,
 } from "lucide-react";
-import { AboutPages } from "./components/AboutPages";
-import { AiAssistant } from "./components/AiAssistant";
-import { AccountProtectionHub } from "./components/AccountProtectionHub";
 import { AuthModal } from "./components/AuthModal";
-import { Academy36Hub, AwarenessHub } from "./components/AwarenessAcademyHub";
-import { CodeStudio } from "./components/CodeStudio";
-import { FindPhoneHub, FormataHub } from "./components/DeviceSafetyHub";
-import { HemayaHub } from "./components/HemayaHub";
-import { LanguagesHub } from "./components/LanguagesHub";
-import { LearningHub } from "./components/LearningHub";
-import { SecurityTools } from "./components/SecurityTools";
 import { SiteMenuDrawer } from "./components/SiteMenuDrawer";
-import { WebBuilderGuide } from "./components/WebBuilderGuide";
-import { LEARNING_TRACKS, TRACK_IMAGES, type LearningTrack } from "./data/content";
+import { BRAND_IMAGES, LEARNING_TRACKS, TRACK_IMAGES, type LearningTrack } from "./data/content";
 import { PROGRAMMING_LANGUAGES } from "./data/languages";
 import { auth, testFirestoreConnection } from "./lib/firebase";
 import {
@@ -56,6 +45,28 @@ import type {
   ToolId,
   UserProgress,
 } from "./types/app";
+
+const AboutPages = lazy(() => import("./components/AboutPages").then((m) => ({ default: m.AboutPages })));
+const AiAssistant = lazy(() => import("./components/AiAssistant").then((m) => ({ default: m.AiAssistant })));
+const AccountProtectionHub = lazy(() =>
+  import("./components/AccountProtectionHub").then((m) => ({ default: m.AccountProtectionHub })),
+);
+const Academy36Hub = lazy(() =>
+  import("./components/AwarenessAcademyHub").then((m) => ({ default: m.Academy36Hub })),
+);
+const AwarenessHub = lazy(() =>
+  import("./components/AwarenessAcademyHub").then((m) => ({ default: m.AwarenessHub })),
+);
+const CodeStudio = lazy(() => import("./components/CodeStudio").then((m) => ({ default: m.CodeStudio })));
+const FindPhoneHub = lazy(() => import("./components/DeviceSafetyHub").then((m) => ({ default: m.FindPhoneHub })));
+const FormataHub = lazy(() => import("./components/DeviceSafetyHub").then((m) => ({ default: m.FormataHub })));
+const HemayaHub = lazy(() => import("./components/HemayaHub").then((m) => ({ default: m.HemayaHub })));
+const LanguagesHub = lazy(() => import("./components/LanguagesHub").then((m) => ({ default: m.LanguagesHub })));
+const LearningHub = lazy(() => import("./components/LearningHub").then((m) => ({ default: m.LearningHub })));
+const SecurityTools = lazy(() => import("./components/SecurityTools").then((m) => ({ default: m.SecurityTools })));
+const WebBuilderGuide = lazy(() =>
+  import("./components/WebBuilderGuide").then((m) => ({ default: m.WebBuilderGuide })),
+);
 import {
   appendScanHistory,
   loadChecklistState,
@@ -73,11 +84,14 @@ const NAV_ITEMS: Array<{ id: SectionId; label: string }> = [
   { id: "assistant", label: "المساعد الذكي" },
 ];
 
+type HomeToolFilter = "all" | "security" | "dev" | "media-phone";
+
 const QUICK_TOOL_CARDS: Array<{
   id: ToolId;
   title: string;
   desc: string;
   meta: string;
+  group: Exclude<HomeToolFilter, "all">;
   icon: typeof Lock;
 }> = [
   {
@@ -85,6 +99,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "قوة وتسريب كلمات المرور",
     desc: "حساب الإنتروبيا وزمن الكسر وفحص تسريب عالمي عبر k-Anonymity دون إرسال كلمتك.",
     meta: "فحص محلي وآمن",
+    group: "security",
     icon: Lock,
   },
   {
@@ -92,6 +107,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "فاحص رؤوس الأمان للمواقع",
     desc: "فحص HSTS وCSP وX-Frame-Options ورصد تسريب معلومات الخادم لأي موقع عام.",
     meta: "فحص مباشر من الخادم",
+    group: "security",
     icon: Globe,
   },
   {
@@ -99,6 +115,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "كاشف الروابط والتصيد",
     desc: "رصد الانتحال البصري والنطاقات الفرعية المضللة وامتدادات التصيد الشائعة.",
     meta: "تحليل فوري",
+    group: "security",
     icon: Link2,
   },
   {
@@ -106,6 +123,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "محلل الكود والثغرات",
     desc: "كشف ثغرات XSS وSQLi والأسرار المكتوبة بالكود مع مراجعة ذكية ونسخة مصححة.",
     meta: "ساكن وذكاء اصطناعي",
+    group: "security",
     icon: FileCode2,
   },
   {
@@ -113,6 +131,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "كاشف تسريب المفاتيح",
     desc: "افحص ملفات الإعدادات بحثاً عن مفاتيح AWS وGoogle وGitHub وStripe والمفاتيح الخاصة.",
     meta: "نتائج مقنّعة",
+    group: "security",
     icon: ShieldAlert,
   },
   {
@@ -120,6 +139,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "فاحص رسائل التصيد",
     desc: "يكشف أساليب الاستعجال وطلب رموز التحقق وانتحال الجهات الرسمية بالعربية والإنجليزية.",
     meta: "فوري وذكاء اصطناعي",
+    group: "security",
     icon: MailWarning,
   },
   {
@@ -127,6 +147,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "أمان أوامر الذكاء الاصطناعي",
     desc: "اكتشف محاولات Prompt Injection وكسر القيود وتوليد تعليمات نظام محصّنة.",
     meta: "أمن تطبيقات AI",
+    group: "security",
     icon: Sparkles,
   },
   {
@@ -134,6 +155,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "مولد كلمات مرور ومفاتيح",
     desc: "توليد كلمات مرور وعبارات مرور ومفاتيح API بمولد تشفير عشوائي CSPRNG.",
     meta: "Web Crypto",
+    group: "security",
     icon: KeyRound,
   },
   {
@@ -141,6 +163,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "فاحص JWT والتشفير",
     desc: "تفكيك JWT وفحص صلاحيته وحساب بصمات SHA-256 وSHA-512 وترميز Base64.",
     meta: "أدوات مطوّرين",
+    group: "dev",
     icon: ShieldCheck,
   },
   {
@@ -148,6 +171,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "مولد إعدادات الأمان",
     desc: "أنشئ ترويسات CSP وNginx وExpress وملفات .gitignore و.env.example جاهزة.",
     meta: "حماية المشاريع",
+    group: "dev",
     icon: FileCode2,
   },
   {
@@ -155,6 +179,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "حاسبة الشبكات IPv4/CIDR",
     desc: "احسب عنوان الشبكة والبث ونطاق الأجهزة وتصنيف العناوين الخاصة والعامة.",
     meta: "أساسيات الشبكات",
+    group: "dev",
     icon: Globe,
   },
   {
@@ -162,6 +187,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "مختبر التعبيرات النمطية Regex",
     desc: "اختبر أنماط Regex مباشرة مع تلوين التطابقات وتحذير ReDoS وقوالب جاهزة.",
     meta: "أداة مطوّرين",
+    group: "dev",
     icon: Regex,
   },
   {
@@ -169,6 +195,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "منسق JSON ومقارنة Diff",
     desc: "نسّق واضغط JSON وحوّله إلى TypeScript Interface وقارن الكود سطراً بسطر.",
     meta: "إنتاجية البرمجة",
+    group: "dev",
     icon: Braces,
   },
   {
@@ -176,6 +203,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "صلاحيات chmod وجدول Cron",
     desc: "احسب صلاحيات Linux مع تحذير 777 وحلّل تعبيرات Cron بالعربية.",
     meta: "إدارة الأنظمة",
+    group: "dev",
     icon: TerminalSquare,
   },
   {
@@ -183,6 +211,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "مرجع HTTP والمنافذ الأمنية",
     desc: "دليل بحث سريع لأكواد حالة HTTP وأشهر منافذ TCP/UDP وتأمينها.",
     meta: "مرجع الشبكات",
+    group: "dev",
     icon: BookOpen,
   },
   {
@@ -190,6 +219,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "محلل سجلات الأمان",
     desc: "ارصد هجمات التخمين وSQLi وXSS وفحص الملفات الحساسة داخل سجلات Nginx/Apache.",
     meta: "تحليل دفاعي",
+    group: "security",
     icon: ScrollText,
   },
   {
@@ -197,6 +227,7 @@ const QUICK_TOOL_CARDS: Array<{
     title: "كاشف الصور المولّدة والفبركة",
     desc: "افحص البيانات الوصفية AI/EXIF وخريطة ELA محلياً دون رفع الصورة لأي خادم.",
     meta: "فحص محلي 100%",
+    group: "media-phone",
     icon: ScanSearch,
   },
   {
@@ -204,11 +235,14 @@ const QUICK_TOOL_CARDS: Array<{
     title: "أكواد الهواتف الآمنة",
     desc: "دليل أكواد الفحص (*#06# و*#21#) وإلغاء تحويل المكالمات (##002#) بأمان.",
     meta: "حماية الهاتف",
+    group: "media-phone",
     icon: Smartphone,
   },
 ];
 
 const AI_MODES_HOME: Array<{ mode: AssistantMode; title: string; desc: string; icon: typeof Code2 }> = [
+  { mode: "hemaya", title: "مساعد حماية", desc: "دعم سري وهادئ لمواقف الابتزاز", icon: MessageCircleHeart },
+  { mode: "formata", title: "مساعد الفرمطة", desc: "حماية البيانات والنسخ والاسترداد", icon: Smartphone },
   { mode: "tutor", title: "معلم برمجة", desc: "يشرح أي لغة بتمارين عملية", icon: Code2 },
   { mode: "web-builder", title: "باني مواقع", desc: "يكتب صفحات ويب عربية جاهزة", icon: Globe },
   { mode: "debugger", title: "مصحح أخطاء", desc: "يجد سبب الخطأ ويصلح الكود", icon: Bug },
@@ -256,6 +290,9 @@ export default function App() {
   const [history, setHistory] = useState<ScanHistoryItem[]>(() => loadScanHistory());
   const [theme, setTheme] = useState<"light" | "dark">(() => loadThemePreference());
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [homeToolFilter, setHomeToolFilter] = useState<HomeToolFilter>("all");
+  const filteredHomeTools =
+    homeToolFilter === "all" ? QUICK_TOOL_CARDS : QUICK_TOOL_CARDS.filter((c) => c.group === homeToolFilter);
 
   useEffect(() => {
     void testFirestoreConnection();
@@ -376,14 +413,20 @@ export default function App() {
       {/* Strict 3-zone Top Bar Contract */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand wordmark */}
+          {/* Zone 1: Brand icon & wordmark */}
           <button
             type="button"
             onClick={() => navigate("home")}
-            className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            مدار
+            <img
+              src={BRAND_IMAGES.icon}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-800 shrink-0"
+            />
+            <span>مدار</span>
           </button>
 
           {/* Zone 2: 5 concise single-line links */}
@@ -460,7 +503,7 @@ export default function App() {
                       تعلّم جميع لغات البرمجة وابنِ مواقعك واحمِ حساباتك من مكان واحد
                     </h1>
                     <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-                      محرر أكواد متكامل يشبه VS Code مع مساعد مدمج ومعاينة حية، دليل لـ 17 لغة برمجة، 16 أداة برمجية وأمنية، وحماية شاملة لواتساب والحسابات.
+                      محرر أكواد متكامل يشبه VS Code مع مساعد مدمج ومعاينة حية، موسوعة لـ 17 لغة برمجة، 18 أداة برمجية وأمنية، وحماية شاملة لواتساب والحسابات.
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                       <button
@@ -629,14 +672,14 @@ export default function App() {
               </div>
             </section>
 
-            {/* AI Studio 5 Modes Highlight */}
+            {/* AI Studio 9 Modes Highlight */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 p-8 sm:p-10 text-white space-y-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div className="space-y-2 max-w-2xl">
                     <p className="text-xs font-medium text-sky-400">المساعد الذكي المطوّر</p>
                     <h2 className="text-2xl sm:text-3xl font-extrabold">
-                      7 خبراء متخصصين ببث مباشر فوري وربط مع محرر الأكواد
+                      9 خبراء متخصصين ببث مباشر فوري وربط مع محرر الأكواد
                     </h2>
                   </div>
                   <button
@@ -648,7 +691,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {AI_MODES_HOME.map((m) => {
                     const Icon = m.icon;
                     return (
@@ -718,20 +761,45 @@ export default function App() {
                 <div>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">المختبر الأمني</p>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-                    أدوات الفحص والكشف
+                    أدوات الفحص والكشف ({QUICK_TOOL_CARDS.length})
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("tools")}
-                  className="text-sm font-semibold text-blue-700 dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  فتح جميع الأدوات ←
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    {(
+                      [
+                        ["all", "الكل"],
+                        ["security", "أمن وحماية"],
+                        ["dev", "برمجة ومطورين"],
+                        ["media-phone", "صور وهواتف"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setHomeToolFilter(id)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          homeToolFilter === id
+                            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("tools")}
+                    className="text-sm font-semibold text-blue-700 dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    فتح المختبر ←
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {QUICK_TOOL_CARDS.map((card) => {
+                {filteredHomeTools.map((card) => {
                   const Icon = card.icon;
                   return (
                     <button
@@ -801,90 +869,99 @@ export default function App() {
           </div>
         )}
 
-        {section === "hemaya" && (
-          <HemayaHub
-            key={hemayaTab}
-            initialTab={hemayaTab}
-            onOpenAiHemaya={(q) => askAi(q || "أريد مساعدة سرية وهادئة في موقف ابتزاز إلكتروني.", "hemaya")}
-            onOpenImageLab={() => openTool("image-forensics")}
-            onOpenAccountProtection={() => navigate("accounts")}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-3">
+              <div className="w-8 h-8 mx-auto rounded-full border-2 border-slate-300 border-t-blue-700 dark:border-slate-700 dark:border-t-sky-400 animate-spin" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">جاري تحميل القسم...</p>
+            </div>
+          }
+        >
+          {section === "hemaya" && (
+            <HemayaHub
+              key={hemayaTab}
+              initialTab={hemayaTab}
+              onOpenAiHemaya={(q) => askAi(q || "أريد مساعدة سرية وهادئة في موقف ابتزاز إلكتروني.", "hemaya")}
+              onOpenImageLab={() => openTool("image-forensics")}
+              onOpenAccountProtection={() => navigate("accounts")}
+            />
+          )}
 
-        {section === "find-phone" && <FindPhoneHub />}
+          {section === "find-phone" && <FindPhoneHub />}
 
-        {section === "formata" && (
-          <FormataHub
-            onOpenAiFormata={(q) => askAi(q || "أريد فهم الفرمطة وحماية بياناتي من المسح.", "formata")}
-          />
-        )}
+          {section === "formata" && (
+            <FormataHub
+              onOpenAiFormata={(q) => askAi(q || "أريد فهم الفرمطة وحماية بياناتي من المسح.", "formata")}
+            />
+          )}
 
-        {section === "academy" && (
-          <Academy36Hub onAskAi={(q) => askAi(q, "security")} />
-        )}
+          {section === "academy" && (
+            <Academy36Hub onAskAi={(q) => askAi(q, "security")} />
+          )}
 
-        {section === "awareness" && (
-          <AwarenessHub key={awarenessTab} initialTab={awarenessTab} />
-        )}
+          {section === "awareness" && (
+            <AwarenessHub key={awarenessTab} initialTab={awarenessTab} />
+          )}
 
-        {section === "about" && (
-          <AboutPages key={aboutTab} initialTab={aboutTab} />
-        )}
+          {section === "about" && (
+            <AboutPages key={aboutTab} initialTab={aboutTab} />
+          )}
 
-        {section === "ide" && (
-          <CodeStudio
-            incomingCode={incomingIdeCode}
-            onIncomingConsumed={() => setIncomingIdeCode(null)}
-            onOpenWebGuide={() => navigate("web")}
-          />
-        )}
+          {section === "ide" && (
+            <CodeStudio
+              incomingCode={incomingIdeCode}
+              onIncomingConsumed={() => setIncomingIdeCode(null)}
+              onOpenWebGuide={() => navigate("web")}
+            />
+          )}
 
-        {section === "languages" && (
-          <LanguagesHub
-            initialLanguageId={initialLangId}
-            completedLanguageIds={completedLanguages}
-            onToggleLanguageCompleted={toggleLanguageCompleted}
-            onAskAi={(q) => askAi(q, "tutor")}
-            onAuditCode={() => openTool("code")}
-          />
-        )}
+          {section === "languages" && (
+            <LanguagesHub
+              initialLanguageId={initialLangId}
+              completedLanguageIds={completedLanguages}
+              onToggleLanguageCompleted={toggleLanguageCompleted}
+              onAskAi={(q) => askAi(q, "tutor")}
+              onAuditCode={() => openTool("code")}
+            />
+          )}
 
-        {section === "web" && (
-          <WebBuilderGuide onAskAi={(q) => askAi(q, "web-builder")} />
-        )}
+          {section === "web" && (
+            <WebBuilderGuide onAskAi={(q) => askAi(q, "web-builder")} />
+          )}
 
-        {section === "tools" && (
-          <SecurityTools
-            activeTool={activeTool}
-            onSelectTool={setActiveTool}
-            history={history}
-            onRecordScan={handleRecordScan}
-            onHistoryCleared={() => setHistory([])}
-          />
-        )}
+          {section === "tools" && (
+            <SecurityTools
+              activeTool={activeTool}
+              onSelectTool={setActiveTool}
+              history={history}
+              onRecordScan={handleRecordScan}
+              onHistoryCleared={() => setHistory([])}
+            />
+          )}
 
-        {section === "assistant" && (
-          <AiAssistant
-            user={user}
-            initialMode={pendingAiMode}
-            initialPrompt={pendingAiPrompt}
-            onPromptConsumed={() => setPendingAiPrompt(undefined)}
-            onRequestAuth={() => setAuthModalOpen(true)}
-            onOpenCodeInIde={openCodeInIde}
-          />
-        )}
+          {section === "assistant" && (
+            <AiAssistant
+              user={user}
+              initialMode={pendingAiMode}
+              initialPrompt={pendingAiPrompt}
+              onPromptConsumed={() => setPendingAiPrompt(undefined)}
+              onRequestAuth={() => setAuthModalOpen(true)}
+              onOpenCodeInIde={openCodeInIde}
+            />
+          )}
 
-        {section === "accounts" && (
-          <AccountProtectionHub
-            onOpenTool={openTool}
-            externalCompletedIds={completedChecklistIds}
-            onToggleExternal={toggleChecklistItem}
-          />
-        )}
+          {section === "accounts" && (
+            <AccountProtectionHub
+              onOpenTool={openTool}
+              externalCompletedIds={completedChecklistIds}
+              onToggleExternal={toggleChecklistItem}
+            />
+          )}
 
-        {section === "learn" && (
-          <LearningHub initialTrack={initialTrack} onAskAi={(q) => askAi(q, "tutor")} />
-        )}
+          {section === "learn" && (
+            <LearningHub initialTrack={initialTrack} onAskAi={(q) => askAi(q, "tutor")} />
+          )}
+        </Suspense>
       </main>
 
       {/* Footer with secondary quick links & theme switcher */}
@@ -892,7 +969,15 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
-              <span className="font-extrabold text-slate-900 dark:text-white text-sm">مدار</span>
+              <span className="inline-flex items-center gap-2 font-extrabold text-slate-900 dark:text-white text-sm">
+                <img
+                  src={BRAND_IMAGES.icon}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-6 h-6 rounded-md object-cover border border-slate-200 dark:border-slate-800 shrink-0"
+                />
+                <span>مدار</span>
+              </span>
               <button type="button" onClick={() => { setHemayaTab("overview"); navigate("hemaya"); }} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
                 حماية
               </button>
