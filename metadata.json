@@ -1,0 +1,6 @@
+{
+  "name": "مدار — البرمجة والذكاء الاصطناعي والأمن السيبراني",
+  "description": "منصة عربية متكاملة لتعلم البرمجة والذكاء الاصطناعي والأمن السيبراني مع أدوات فحص وكشف حقيقية ودليل عملي لحماية الحسابات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

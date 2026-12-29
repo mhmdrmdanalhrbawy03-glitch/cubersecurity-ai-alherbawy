@@ -1,0 +1,89 @@
+export type SectionId = "home" | "tools" | "assistant" | "accounts" | "learn";
+
+export type ToolId =
+  | "password"
+  | "generator"
+  | "headers"
+  | "url"
+  | "code"
+  | "secrets"
+  | "jwt-crypto"
+  | "phishing"
+  | "prompt"
+  | "history";
+
+export type RiskLevel = "safe" | "low" | "medium" | "high" | "critical";
+
+export interface ScanHistoryItem {
+  id: string;
+  toolId: ToolId;
+  toolName: string;
+  summary: string;
+  riskLevel: RiskLevel;
+  timestamp: string;
+}
+
+export interface HeaderCheckResult {
+  header: string;
+  label: string;
+  present: boolean;
+  value: string | null;
+  weight: number;
+  severity: "low" | "medium" | "high";
+  recommendation: string;
+}
+
+export interface UrlHeadersScanResponse {
+  finalUrl: string;
+  statusCode: number;
+  redirects: number;
+  isHttps: boolean;
+  score: number;
+  checks: HeaderCheckResult[];
+  leakedInfo: string[];
+  serverHeader: string | null;
+  poweredBy: string | null;
+  checkedAt: string;
+}
+
+export interface AiCodeAuditResult {
+  summary: string;
+  riskLevel: RiskLevel;
+  findings: Array<{
+    title: string;
+    severity: "low" | "medium" | "high" | "critical";
+    explanation: string;
+    fix: string;
+  }>;
+  fixedCode: string;
+  bestPractices: string[];
+}
+
+export interface AiPromptSecurityResult {
+  summary: string;
+  riskLevel: RiskLevel;
+  risks: Array<{
+    title: string;
+    severity: "low" | "medium" | "high" | "critical";
+    reason: string;
+  }>;
+  hardenedPrompt: string;
+  defenses: string[];
+}
+
+export interface AiPhishingResult {
+  summary: string;
+  riskLevel: RiskLevel;
+  redFlags: Array<{
+    indicator: string;
+    explanation: string;
+  }>;
+  recommendedActions: string[];
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  timestamp: string;
+}
